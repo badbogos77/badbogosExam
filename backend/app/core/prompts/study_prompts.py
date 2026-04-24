@@ -1,3 +1,25 @@
+"""
+[학습] app/core/prompts/study_prompts.py — 학습자료 생성 관련 프롬프트 모음
+
+Study Organizer 워크플로우의 각 단계에서 사용하는 프롬프트 상수입니다.
+
+사용 위치:
+  - CONCEPT_EXTRACTION_PROMPT → summarizer.extract_key_concepts()
+  - ORGANIZE_PROMPT           → summarizer.organize_by_topic()
+  - SUMMARY_PROMPT            → summarizer.create_summary()
+  - EXAMPLES_PROMPT           → generator.add_practice_examples()
+  - NOTES_DETAIL_PROMPT       → notes.get_note_detail()
+
+ORGANIZE_PROMPT 구조:
+  6개 섹션으로 구성된 상세 학습자료를 요청합니다:
+    1. 개요 (시험 비중, 출제 이유)
+    2. 핵심 개념 상세 (정의/상세설명/기출포인트/예시)
+    3. 연도별 출제 경향 분석 (2000~2025)
+    4. 시험 직전 핵심 암기표
+    5. 자주 혼동하는 개념 비교
+    6. 관련 개념 연결 맵
+"""
+
 CONCEPT_EXTRACTION_PROMPT = """
 당신은 정보처리감리사 시험 전문가입니다.
 아래 참고 자료는 실제 기출 PDF에서 추출한 내용입니다.

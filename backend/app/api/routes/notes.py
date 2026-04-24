@@ -1,3 +1,19 @@
+"""
+[학습] app/api/routes/notes.py — 오답 노트 관리 엔드포인트
+
+오답 노트(WrongAnswer)에 대한 CRUD + 분석 기능을 제공합니다.
+퀴즈 제출 시 자동 생성되는 오답 노트를 관리하는 API입니다.
+
+엔드포인트 목록:
+  POST   /api/notes/wrong-answers                  → 오답 수동 추가
+  GET    /api/notes/wrong-answers                  → 오답 목록 조회 (필터: 과목, 해결여부)
+  POST   /api/notes/wrong-answers/{id}/detail      → LLM 상세 해설 생성
+  PATCH  /api/notes/wrong-answers/{id}/important   → 중요 표시 토글
+  DELETE /api/notes/wrong-answers/{id}             → 오답 삭제
+  PATCH  /api/notes/wrong-answers/{id}/resolve     → 복습 완료 처리
+  POST   /api/notes/analyze                        → 오답 패턴 분석
+"""
+
 from fastapi import APIRouter, Header, Query
 from app.models.database import SessionLocal, WrongAnswer
 from app.models.schemas import WrongAnswerCreate
@@ -11,13 +27,20 @@ router = APIRouter(prefix="/api/notes", tags=["notes"])
 
 
 def _wa_to_dict(w: WrongAnswer) -> dict:
+    """
+    [학습] WrongAnswer ORM 객체를 JSON 직렬화 가능한 딕셔너리로 변환합니다.
+
+    ORM 객체는 직접 JSON으로 반환할 수 없으므로 dict로 변환해야 합니다.
+    w.created_at.isoformat() → datetime 객체를 "2024-01-01T12:00:00" 형식 문자열로 변환
+    bool(w.is_important) → SQLite BOOLEAN이 0/1로 저장되므로 bool로 명시 변환
+    """
     return {
         "id": w.id,
         "question_id": w.question_id,
         "subject": w.subject,
         "chapter": w.chapter,
         "question_text": w.question_text,
-        "options": w.options or [],
+        "options": w.options or [],            # None이면 빈 리스트로 처리
         "selected_answer": w.selected_answer,
         "correct_answer": w.correct_answer,
         "explanation": w.explanation,
@@ -25,13 +48,14 @@ def _wa_to_dict(w: WrongAnswer) -> dict:
         "key_summary": w.key_summary or "",
         "review_count": w.review_count,
         "is_resolved": w.is_resolved,
-        "is_important": bool(w.is_important),
+        "is_important": bool(w.is_important),  # 0/1 → False/True
         "created_at": w.created_at.isoformat(),
     }
 
 
 @router.post("/wrong-answers")
 async def save_wrong_answer(req: WrongAnswerCreate):
+    """오답을 수동으로 추가합니다. (퀴즈 자동 저장과 별개)"""
     db = SessionLocal()
     try:
         wa = WrongAnswer(
@@ -53,9 +77,16 @@ async def save_wrong_answer(req: WrongAnswerCreate):
 
 @router.get("/wrong-answers")
 async def list_wrong_answers(
-    subject: str = Query(None),
-    is_resolved: bool = Query(False),
+    subject: str = Query(None),         # 과목 필터 (없으면 전체)
+    is_resolved: bool = Query(False),   # 기본: 미해결 오답만 조회
 ):
+    """
+    [학습] 오답 목록을 조회합니다.
+
+    Query 파라미터:
+      GET /api/notes/wrong-answers?subject=audit&is_resolved=false
+    .order_by(WrongAnswer.created_at.desc()) → 최신 순 정렬
+    """
     db = SessionLocal()
     try:
         q = db.query(WrongAnswer).filter(WrongAnswer.is_resolved == is_resolved)
@@ -72,6 +103,13 @@ async def get_note_detail(
     note_id: str,
     x_session_token: str = Header(..., alias="X-Session-Token"),
 ):
+    """
+    [학습] LLM을 사용해 오답 문제의 상세 해설을 생성합니다.
+
+    NOTES_DETAIL_PROMPT에 오답 데이터를 채워 LLM에게 전달합니다.
+    LLM은 왜 틀렸는지, 핵심 개념은 무엇인지, 유사 문제는 무엇인지를 마크다운으로 답합니다.
+    응답에는 note_id와 원본 오답 데이터도 함께 포함합니다.
+    """
     db = SessionLocal()
     try:
         wa = db.query(WrongAnswer).filter(WrongAnswer.id == note_id).first()
@@ -89,19 +127,26 @@ async def get_note_detail(
     finally:
         db.close()
 
+    # [학습] DB 세션을 닫은 후 LLM 호출 (세션을 오래 열어두지 않음)
     svc = LLMService()
     llm = svc.get_llm(x_session_token)
-    prompt = NOTES_DETAIL_PROMPT.format(**note_data)
+    prompt = NOTES_DETAIL_PROMPT.format(**note_data)   # 딕셔너리 언패킹으로 format 적용
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     return {
         "note_id": note_id,
         "detail_markdown": response.content,
-        **note_data,
+        **note_data,   # note_data 딕셔너리를 펼쳐서 포함
     }
 
 
 @router.patch("/wrong-answers/{note_id}/important")
 async def toggle_important(note_id: str):
+    """
+    [학습] 중요 표시를 토글합니다 (켜기/끄기 번갈아 전환).
+
+    not bool(wa.is_important) → 현재 값의 반대값으로 설정
+    SQLite에서 BOOLEAN은 0/1로 저장되므로 bool() 변환이 필요합니다.
+    """
     db = SessionLocal()
     try:
         wa = db.query(WrongAnswer).filter(WrongAnswer.id == note_id).first()
@@ -120,6 +165,11 @@ async def analyze_wrong_patterns(
     x_session_token: str = Header(..., alias="X-Session-Token"),
     subject: str = Query(None),
 ):
+    """
+    [학습] 미해결 오답을 분석해 패턴, 취약 주제, 학습 계획을 반환합니다.
+
+    /api/quiz/analyze와 동일한 기능이지만 notes 라우터에 있어 오답 노트 페이지에서 직접 호출합니다.
+    """
     db = SessionLocal()
     try:
         q = db.query(WrongAnswer).filter(WrongAnswer.is_resolved == False)
@@ -161,6 +211,7 @@ async def analyze_wrong_patterns(
 
 @router.delete("/wrong-answers/{note_id}")
 async def delete_wrong_answer(note_id: str):
+    """오답 노트를 삭제합니다. 존재하지 않으면 그냥 성공 반환합니다."""
     db = SessionLocal()
     try:
         wa = db.query(WrongAnswer).filter(WrongAnswer.id == note_id).first()
@@ -174,6 +225,12 @@ async def delete_wrong_answer(note_id: str):
 
 @router.patch("/wrong-answers/{note_id}/resolve")
 async def resolve_wrong_answer(note_id: str):
+    """
+    [학습] 오답 노트를 복습 완료(resolve)로 처리합니다.
+
+    is_resolved=True로 변경하고 review_count를 1 증가시킵니다.
+    복습 완료된 오답은 목록에서 기본적으로 숨겨집니다 (is_resolved=False 필터 기본값).
+    """
     db = SessionLocal()
     try:
         wa = db.query(WrongAnswer).filter(WrongAnswer.id == note_id).first()

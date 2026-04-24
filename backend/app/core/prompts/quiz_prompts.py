@@ -1,3 +1,21 @@
+"""
+[학습] app/core/prompts/quiz_prompts.py — 퀴즈 생성 관련 프롬프트 모음
+
+LLM에게 전달할 프롬프트 템플릿을 상수로 정의합니다.
+{변수명} 형식으로 자리표시자를 정의하고 .format()으로 값을 채웁니다.
+
+프롬프트 설계 원칙:
+  - 명확한 역할 정의 ("당신은 전문가입니다")
+  - 구체적인 출력 형식 명시 (JSON 배열 예시 포함)
+  - 제약 조건 명시 (보기 4개, correct_answer 0-based 등)
+  - 과목별 출제 특성 주입 (SUBJECT_EXAM_STYLE)
+
+SUBJECT_EXAM_STYLE:
+  과목별로 출제 경향이 다릅니다.
+  이 딕셔너리를 QUIZ_GENERATION_PROMPT에 주입해 과목에 맞는 문제를 생성합니다.
+  키: LangGraphService에서 전달하는 subject 값 (예: "audit", "db")
+"""
+
 PATTERN_ANALYSIS_PROMPT = """
 다음은 정보처리감리사 시험 '{subject}' 과목의 기출문제 패턴 분석 요청입니다.
 챕터: {chapter}

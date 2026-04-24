@@ -1,3 +1,21 @@
+"""
+[학습] app/core/prompts/analysis_prompts.py — 오답 분석 관련 프롬프트 모음
+
+Analysis Agent 워크플로우의 3단계에서 사용하는 프롬프트 상수입니다.
+
+사용 위치:
+  - PATTERN_PROMPT     → analysis_agent.analyze_patterns()
+  - WEAK_TOPICS_PROMPT → analysis_agent.identify_weak_topics()
+  - STUDY_PLAN_PROMPT  → analysis_agent.create_study_plan()
+
+파이프라인 데이터 흐름:
+  오답 데이터 → PATTERN_PROMPT → patterns
+  patterns    → WEAK_TOPICS_PROMPT → weak_topics
+  weak_topics → STUDY_PLAN_PROMPT → study_plan
+
+각 프롬프트는 이전 단계의 출력을 입력으로 받아 점진적으로 분석을 심화합니다.
+"""
+
 PATTERN_PROMPT = """
 당신은 정보처리감리사 시험 전문 분석가입니다.
 

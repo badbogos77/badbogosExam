@@ -1,3 +1,27 @@
+"""
+[학습] app/core/prompts/evaluation_prompts.py — RAG 답변 품질 평가 프롬프트
+
+LLM-as-a-Judge 패턴: LLM을 평가자로 사용해 다른 LLM의 답변 품질을 측정합니다.
+
+두 가지 평가 프롬프트:
+  1. EVALUATION_PROMPT         : 검색 컨텍스트가 있을 때 (3가지 평가)
+  2. NO_CONTEXT_EVALUATION_PROMPT: 검색 없이 순수 LLM 지식만 사용할 때 (답변관련성만)
+
+평가 3가지:
+  할루시네이션 (Hallucination):
+    - 답변에 근거 없는 주장이 있는지
+    - score 0.0 = 완전히 근거 있음, 1.0 = 모두 근거 없음 (낮을수록 좋음)
+  문서 관련성 (Document Relevance):
+    - 검색 자료가 질문과 관련 있는지
+    - score 1.0 = 완전 관련, 0.0 = 전혀 무관 (높을수록 좋음)
+  답변 관련성 (Answer Relevance):
+    - 답변이 질문을 충실히 해결하는지
+    - score 1.0 = 완벽, 0.0 = 동떨어진 답변 (높을수록 좋음)
+
+응답 형식: JSON만 (앞뒤 텍스트 없이)
+  → evaluation_service.py에서 { } 구간을 추출해 파싱합니다.
+"""
+
 EVALUATION_PROMPT = """
 당신은 RAG(검색 증강 생성) 시스템 품질 평가 전문 심사위원입니다.
 아래 세 가지 항목을 정밀하게 평가하고 **반드시 JSON 형식으로만** 응답하세요.
