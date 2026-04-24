@@ -42,11 +42,34 @@ def toggle(enabled: bool) -> dict:
     _apply_env(enabled)
 
     if enabled:
+        # UUID 기반 대시보드 URL 조회
+        dashboard_url = None
+        try:
+            from langsmith import Client
+            client = Client(
+                api_key=settings.langsmith_api_key,
+                api_url=settings.langchain_endpoint,
+            )
+            try:
+                project = client.read_project(project_name=settings.langsmith_project)
+            except Exception:
+                client.create_project(settings.langsmith_project)
+                project = client.read_project(project_name=settings.langsmith_project)
+            project_id = str(project.id)
+            tenant_id  = str(project.tenant_id) if hasattr(project, "tenant_id") else None
+            dashboard_url = (
+                f"https://smith.langchain.com/o/{tenant_id}/projects/p/{project_id}"
+                if tenant_id
+                else f"https://smith.langchain.com/projects/p/{project_id}"
+            )
+        except Exception as e:
+            logger.warning(f"[LangSmith] 대시보드 URL 조회 실패: {e}")
+
         new_status = {
             "enabled": True,
             "project": settings.langsmith_project,
             "endpoint": settings.langchain_endpoint,
-            "dashboard_url": f"https://smith.langchain.com/projects/p/{settings.langsmith_project}",
+            "dashboard_url": dashboard_url,
             "reason": None,
         }
         logger.info(f"[LangSmith] 런타임 활성화 ✅ 프로젝트='{settings.langsmith_project}'")
@@ -86,18 +109,30 @@ def init_langsmith() -> dict:
             api_key=settings.langsmith_api_key,
             api_url=settings.langchain_endpoint,
         )
-        projects = list(client.list_projects())
-        project_names = [p.name for p in projects]
-        if settings.langsmith_project not in project_names:
+
+        # 프로젝트 UUID 조회 (없으면 생성)
+        try:
+            project = client.read_project(project_name=settings.langsmith_project)
+        except Exception:
             client.create_project(settings.langsmith_project)
+            project = client.read_project(project_name=settings.langsmith_project)
             logger.info(f"[LangSmith] 프로젝트 생성: '{settings.langsmith_project}'")
 
-        logger.info(f"[LangSmith] 활성화 ✅ 프로젝트='{settings.langsmith_project}'")
+        # 올바른 UUID 기반 대시보드 URL 생성
+        project_id  = str(project.id)
+        tenant_id   = str(project.tenant_id) if hasattr(project, "tenant_id") else None
+        dashboard_url = (
+            f"https://smith.langchain.com/o/{tenant_id}/projects/p/{project_id}"
+            if tenant_id
+            else f"https://smith.langchain.com/projects/p/{project_id}"
+        )
+
+        logger.info(f"[LangSmith] 활성화 ✅ 프로젝트='{settings.langsmith_project}' id={project_id}")
         return {
             "enabled": True,
             "project": settings.langsmith_project,
             "endpoint": settings.langchain_endpoint,
-            "dashboard_url": f"https://smith.langchain.com/projects/p/{settings.langsmith_project}",
+            "dashboard_url": dashboard_url,
             "reason": None,
         }
     except Exception as e:
