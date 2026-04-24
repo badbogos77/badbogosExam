@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: badbogos-exam-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    plan: free
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://badbogos-exam.vercel.app  # 배포 후 실제 Vercel URL로 교체
+      - key: TAVILY_API_KEY
+        sync: false   # Render 대시보드에서 직접 입력
+      - key: LANGSMITH_API_KEY
+        sync: false   # 선택사항
+      - key: LANGCHAIN_PROJECT
+        value: 감리사합격
+      - key: LANGCHAIN_TRACING_V2
+        value: "false"

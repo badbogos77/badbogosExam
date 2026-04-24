@@ -1,0 +1,132 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --velog-green: #12B886;
+    --velog-green-light: #e6f9f2;
+    --bg-main: #F8F9FA;
+    --text-main: #212529;
+    --text-sub: #495057;
+    --border-color: #dee2e6;
+  }
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    font-family: 'Noto Sans KR', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply px-5 py-2.5 bg-velog-500 hover:bg-velog-600 text-white text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply px-5 py-2.5 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl border border-gray-200 shadow-sm transition-all disabled:opacity-50;
+  }
+  .btn-success {
+    @apply px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-xl shadow-sm transition-all;
+  }
+  .btn-outline {
+    @apply px-4 py-2 border border-velog-500 text-velog-500 hover:bg-velog-50 text-sm font-semibold rounded-xl transition-all;
+  }
+  .card {
+    @apply bg-white rounded-2xl border border-gray-100 shadow-card;
+  }
+  .card-hover {
+    @apply card hover:shadow-card-lg hover:-translate-y-0.5 transition-all duration-200;
+  }
+  .input {
+    @apply w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-velog-300 focus:border-velog-400 outline-none bg-white;
+  }
+  .tag {
+    @apply text-xs px-2.5 py-1 rounded-full font-medium;
+  }
+  .tag-green {
+    @apply tag bg-velog-50 text-velog-600;
+  }
+  .tag-gray {
+    @apply tag bg-gray-100 text-gray-500;
+  }
+  .tag-blue {
+    @apply tag bg-blue-50 text-blue-600;
+  }
+  .chapter-item {
+    @apply bg-white rounded-xl border border-gray-100 p-4 cursor-pointer hover:border-velog-300 hover:shadow-velog transition-all duration-200;
+  }
+  .chapter-item-active {
+    @apply border-velog-500 bg-velog-50;
+  }
+}
+
+/* Markdown 렌더링 스타일 */
+.md-body {
+  @apply text-gray-800 leading-relaxed;
+  line-height: 1.8;
+}
+.md-body h1 {
+  @apply text-2xl font-bold text-gray-900 mt-8 mb-4 pb-2 border-b-2 border-velog-500;
+}
+.md-body h2 {
+  @apply text-xl font-bold text-gray-800 mt-6 mb-3 pb-1 border-b border-gray-200;
+}
+.md-body h3 {
+  @apply text-lg font-semibold text-gray-800 mt-5 mb-2;
+}
+.md-body h4 {
+  @apply text-base font-semibold text-velog-700 mt-4 mb-2;
+}
+.md-body p {
+  @apply mb-3 text-gray-700;
+}
+.md-body ul {
+  @apply list-disc pl-6 mb-3 space-y-1;
+}
+.md-body ol {
+  @apply list-decimal pl-6 mb-3 space-y-1;
+}
+.md-body li {
+  @apply text-gray-700;
+}
+.md-body strong {
+  @apply font-semibold text-gray-900;
+}
+.md-body em {
+  @apply italic text-gray-700;
+}
+.md-body code {
+  @apply bg-gray-100 text-velog-700 px-1.5 py-0.5 rounded text-sm font-mono;
+}
+.md-body pre {
+  @apply bg-gray-900 text-gray-100 rounded-xl p-4 mb-4 overflow-x-auto;
+}
+.md-body pre code {
+  @apply bg-transparent text-gray-100 p-0;
+}
+.md-body blockquote {
+  @apply border-l-4 border-velog-500 bg-velog-50 pl-4 py-2 my-3 rounded-r-lg;
+}
+.md-body blockquote p {
+  @apply text-velog-800 mb-0;
+}
+.md-body hr {
+  @apply border-gray-200 my-6;
+}
+.md-body table {
+  @apply w-full border-collapse mb-4;
+}
+.md-body th {
+  @apply bg-velog-50 text-velog-700 font-semibold px-4 py-2 border border-gray-200 text-left text-sm;
+}
+.md-body td {
+  @apply px-4 py-2 border border-gray-200 text-sm text-gray-700;
+}
+.md-body tr:nth-child(even) td {
+  @apply bg-gray-50;
+}
+.md-body a {
+  @apply text-velog-600 underline hover:text-velog-700;
+}

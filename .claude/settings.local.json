@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(venv/Scripts/python.exe -c \"import langgraph; print\\(langgraph.__version__\\)\")",
+      "Bash(venv/Scripts/pip show *)",
+      "Bash(venv/Scripts/python.exe -c \"from langgraph.graph import StateGraph, END; print\\('OK'\\)\")",
+      "Bash(venv/Scripts/python.exe -m uvicorn app.main:app --port 8000)",
+      "Bash(venv/Scripts/pip list *)",
+      "Bash(venv/Scripts/pip install *)",
+      "Bash(venv/Scripts/python.exe -c \"from app.main import app; print\\('import OK'\\)\")",
+      "Bash(venv/Scripts/uvicorn.exe app.main:app --port 8000 --timeout-graceful-shutdown 2)",
+      "Bash(curl -s http://localhost:8000/health)",
+      "Bash(curl -s http://localhost:8000/api/study/subjects)",
+      "Bash(curl -s http://localhost:8000/docs)",
+      "Bash(python -c \"from app.api.routes import files; print\\('files OK:', files.SAVE_DIR\\)\")",
+      "Bash(node -e ' *)",
+      "Bash(cd /d \"D:/Source/badbogosExam/backend\")",
+      "Bash(python -c \"import ast, pathlib; [print\\('OK', f\\) if not ast.parse\\(pathlib.Path\\(f\\).read_text\\(encoding='utf-8'\\)\\) else None for f in ['app/config.py','app/core/langsmith_setup.py','app/api/routes/langsmith.py','app/services/llm_service.py','app/main.py']]\")",
+      "Bash(python -c \"import pypdf; print\\('pypdf OK:', pypdf.__version__\\)\")",
+      "Bash(python -c ' *)",
+      "Bash(python -c \"from app.services.pdf_service import search_exam_content; r = search_exam_content\\('정보시스템 감리', '감리 법제도 구조'\\); print\\('출처수:', len\\(r['sources']\\)\\); print\\('컨텍스트길이:', len\\(r['context']\\)\\); [print\\('-', s['label']\\) for s in r['sources'][:5]]\")",
+      "Bash(python -c \"from app.core.langgraph.workflows.quiz_generator import create_quiz_generator; g = create_quiz_generator\\(\\); print\\('quiz graph OK'\\)\")",
+      "Bash(python -c \"from app.core.langgraph.workflows.study_organizer import create_study_organizer_graph; print\\('study graph OK'\\)\")",
+      "Bash(python -m py_compile app/services/pdf_service.py)",
+      "Bash(python -m py_compile app/core/langgraph/workflows/quiz_generator.py)",
+      "Bash(python -m py_compile app/core/langgraph/workflows/study_organizer.py)",
+      "Bash(python -m py_compile app/core/langgraph/nodes/generator.py)",
+      "Bash(python -m py_compile app/core/langgraph/nodes/summarizer.py)",
+      "Bash(python -m py_compile app/models/database.py)",
+      "Bash(python -m py_compile app/api/routes/notes.py)",
+      "Bash(python -m py_compile app/api/routes/files.py)",
+      "Bash(python -c \"from app.models.database import init_db; init_db\\(\\); print\\('DB init OK'\\)\")",
+      "Bash(python -c \"from app.models.database import init_db; init_db\\(\\); print\\('migration OK'\\)\")",
+      "Bash(python -m py_compile app/services/quiz_service.py app/models/schemas.py app/api/routes/notes.py)",
+      "Bash(python -m py_compile app/api/routes/quiz.py)",
+      "Bash(python -m py_compile app/api/routes/chat.py)",
+      "Bash(python -m py_compile app/core/langgraph/workflows/analysis_agent.py)",
+      "Bash(python -m py_compile app/core/prompts/quiz_prompts.py)",
+      "Bash(python -m py_compile app/core/prompts/analysis_prompts.py)",
+      "Bash(python -m py_compile /d/Source/badbogosExam/backend/app/core/langsmith_setup.py)",
+      "Bash(python -m py_compile /d/Source/badbogosExam/backend/app/api/routes/langsmith.py)",
+      "Bash(python -m py_compile /d/Source/badbogosExam/backend/app/services/llm_service.py)"
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "context7",
+    "sequential-thinking"
+  ]
+}
