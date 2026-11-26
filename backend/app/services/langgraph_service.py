@@ -1,7 +1,7 @@
 """
 [학습] app/services/langgraph_service.py — LangGraph 워크플로우 통합 서비스
 
-4개의 LangGraph 워크플로우를 관리하는 파사드(Facade) 서비스입니다.
+3개의 LangGraph 워크플로우를 관리하는 파사드(Facade) 서비스입니다.
 라우터에서 직접 그래프를 다루지 않고 이 서비스를 통해 호출합니다.
 
 패턴: 지연 초기화(Lazy Initialization)
@@ -9,15 +9,13 @@
   - @property + None 체크 패턴으로 구현합니다.
   - 이유: 그래프 생성에 시간이 걸리고, 사용하지 않는 그래프는 생성할 필요가 없습니다.
 
-4개 LangGraph 워크플로우:
+3개 LangGraph 워크플로우:
   1. study_graph    → Study Organizer (학습자료 정리)
-  2. qa_graph       → QA Agent (질문 답변)
-  3. quiz_graph     → Quiz Generator (퀴즈 생성)
-  4. analysis_graph → Analysis Agent (오답 분석)
+  2. quiz_graph     → Quiz Generator (퀴즈 생성)
+  3. analysis_graph → Analysis Agent (오답 분석)
 """
 
 from app.core.langgraph.workflows.study_organizer import create_study_organizer_graph
-from app.core.langgraph.workflows.qa_agent import create_qa_agent
 from app.core.langgraph.workflows.quiz_generator import create_quiz_generator
 from app.core.langgraph.workflows.analysis_agent import create_analysis_agent
 from typing import List, Optional
@@ -28,7 +26,6 @@ class LangGraphService:
     def __init__(self):
         # [학습] None으로 초기화 — 첫 .property 접근 시 그래프가 생성됩니다
         self._study_graph   = None
-        self._qa_graph      = None
         self._quiz_graph    = None
         self._analysis_graph = None
 
@@ -38,12 +35,6 @@ class LangGraphService:
         if not self._study_graph:
             self._study_graph = create_study_organizer_graph()
         return self._study_graph
-
-    @property
-    def qa_graph(self):
-        if not self._qa_graph:
-            self._qa_graph = create_qa_agent()
-        return self._qa_graph
 
     @property
     def quiz_graph(self):
@@ -58,7 +49,7 @@ class LangGraphService:
         return self._analysis_graph
 
     async def organize_study_material(
-        self, subject: str, chapter: str, past_exams: List[dict], session_token: str
+        self, subject: str, chapter: str, past_exams: List[dict]
     ) -> dict:
         """
         [학습] Study Organizer 그래프를 실행합니다.
@@ -79,7 +70,6 @@ class LangGraphService:
             "key_concepts": [],
             "examples": [],
             "summary": "",
-            "session_token": session_token,
         })
 
     async def generate_quiz(
@@ -88,7 +78,6 @@ class LangGraphService:
         chapter: Optional[str],
         num_questions: int,
         difficulty: str,
-        session_token: str,
     ) -> dict:
         """
         [학습] Quiz Generator 그래프를 실행하고 퀴즈 ID를 부여합니다.
@@ -103,9 +92,9 @@ class LangGraphService:
             "num_questions": num_questions,
             "base_questions": [],
             "generated_questions": [],
+            "attempts": 0,
             "pdf_context": "",
             "pdf_sources": [],
-            "session_token": session_token,
         })
         return {
             "id": str(uuid.uuid4()),                          # 퀴즈 세션 UUID
@@ -113,27 +102,8 @@ class LangGraphService:
             "time_limit": num_questions * 90,                 # 초 단위 제한 시간
         }
 
-    async def answer_question(self, question: str, session_token: str) -> dict:
-        """
-        [학습] QA Agent 그래프를 실행합니다.
-
-        QAState의 모든 필드를 빈 값으로 초기화합니다.
-        그래프가 완료되면 answer, sources, confidence, evaluation이 채워집니다.
-        """
-        return await self.qa_graph.ainvoke({
-            "question": question,
-            "context": [],
-            "search_results": [],
-            "confidence": {},
-            "evaluation": {},
-            "thinking": "",
-            "answer": "",
-            "sources": [],
-            "session_token": session_token,
-        })
-
     async def analyze_wrong_answers(
-        self, wrong_answers: List[dict], session_token: str
+        self, wrong_answers: List[dict]
     ) -> dict:
         """Analysis Agent 그래프를 실행해 오답 패턴 분석 결과를 반환합니다."""
         return await self.analysis_graph.ainvoke({
@@ -141,5 +111,4 @@ class LangGraphService:
             "patterns": [],
             "weak_topics": [],
             "study_plan": "",
-            "session_token": session_token,
         })

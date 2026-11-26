@@ -38,7 +38,6 @@ async def extract_key_concepts(state: dict) -> dict:
     tags=["study", "extract_concepts"] → LangSmith에서 단계를 구분합니다.
     """
     llm = _svc.get_llm(
-        state["session_token"],
         run_name="개념 추출",
         tags=["study", "extract_concepts"],
     )
@@ -68,7 +67,6 @@ async def organize_by_topic(state: dict) -> dict:
     구조화된 형식을 요구합니다 (study_prompts.py 참조).
     """
     llm = _svc.get_llm(
-        state["session_token"],
         run_name="내용 정리",
         tags=["study", "organize"],
     )
@@ -96,7 +94,6 @@ async def create_summary(state: dict) -> dict:
     시험 직전에 빠르게 복습할 수 있는 핵심 요약문을 목표로 합니다.
     """
     llm = _svc.get_llm(
-        state["session_token"],
         run_name="요약 생성",
         tags=["study", "summary"],
     )

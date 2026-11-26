@@ -16,7 +16,7 @@
   6개 과목 × 각 30개 챕터 = 정보처리감리사 시험 전체 범위를 커버합니다.
 """
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from app.services.langgraph_service import LangGraphService
 from app.models.schemas import StudyOrganizeRequest
@@ -235,10 +235,7 @@ async def get_chapters(subject_id: str):
 
 
 @router.post("/organize")
-async def organize_content(
-    req: StudyOrganizeRequest,
-    x_session_token: str = Header(..., alias="X-Session-Token"),
-):
+async def organize_content(req: StudyOrganizeRequest):
     """
     [학습] LangGraph Study Organizer로 학습자료를 생성하고 DB에 저장합니다.
 
@@ -262,7 +259,7 @@ async def organize_content(
     """
     svc = LangGraphService()
     result = await svc.organize_study_material(
-        req.subject, req.chapter, req.past_exams, x_session_token
+        req.subject, req.chapter, req.past_exams
     )
     # [학습] 고유 ID 생성: 날짜 + UUID 앞 6자리 조합
     material_id = f"study_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:6]}"

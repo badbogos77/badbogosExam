@@ -7,7 +7,7 @@ uvicorn main:app --reload 로 실행하면 이 파일의 app 객체를 서버가
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import auth, study, chat, quiz, notes, dashboard, files
+from app.api.routes import study, chat, quiz, notes, dashboard, files
 from app.api.routes import langsmith as langsmith_router
 from app.middleware.log_sanitizer import setup_log_filter
 from app.models.database import init_db
@@ -36,7 +36,7 @@ app.add_middleware(
     allow_origins=origins,
     allow_credentials=True,   # 쿠키/인증 헤더 허용
     allow_methods=["*"],      # GET, POST, DELETE 등 모든 HTTP 메서드 허용
-    allow_headers=["*"],      # 모든 요청 헤더 허용 (X-Session-Token 포함)
+    allow_headers=["*"],      # 모든 요청 헤더 허용
 )
 
 
@@ -72,8 +72,7 @@ async def security_headers(request: Request, call_next):
 
 
 # [학습] 라우터 등록 — 각 파일의 router 객체를 app에 연결합니다
-# 각 라우터는 prefix(예: /api/auth)와 태그를 자체적으로 정의합니다
-app.include_router(auth.router)
+# 각 라우터는 prefix(예: /api/study)와 태그를 자체적으로 정의합니다
 app.include_router(study.router)
 app.include_router(chat.router)
 app.include_router(quiz.router)

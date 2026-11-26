@@ -39,13 +39,11 @@ class AnalysisState(TypedDict):
     patterns     : 오답 패턴 분석 결과 (analyze_patterns에서 채워짐)
     weak_topics  : 취약 주제 목록 (identify_weak_topics에서 채워짐)
     study_plan   : 5일 학습 계획 마크다운 (create_study_plan에서 채워짐)
-    session_token: API Key 세션 토큰
     """
     wrong_answers: List[dict]
     patterns: List[str]
     weak_topics: List[str]
     study_plan: str
-    session_token: str
 
 
 def _summarize_wrong_answers(wrong_answers: List[dict]) -> str:
@@ -97,7 +95,7 @@ async def analyze_patterns(state: dict) -> dict:
     LLM 응답을 줄 단위로 분리해 각 줄을 패턴 항목으로 저장합니다.
     빈 줄은 필터링합니다.
     """
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     wrong_answers = state["wrong_answers"]
     if not wrong_answers:
         return {**state, "patterns": ["오답 데이터가 없습니다."]}
@@ -119,7 +117,7 @@ async def identify_weak_topics(state: dict) -> dict:
 
     최소 5개, 최대 10개를 우선순위 순서로 반환합니다.
     """
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     prompt = WEAK_TOPICS_PROMPT.format(patterns="\n".join(state["patterns"]))
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     topics = [
@@ -142,7 +140,7 @@ async def create_study_plan(state: dict) -> dict:
 
     결과는 state["study_plan"]에 마크다운 문자열로 저장됩니다.
     """
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     prompt = STUDY_PLAN_PROMPT.format(weak_topics="\n".join(state["weak_topics"]))
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     return {**state, "study_plan": response.content}

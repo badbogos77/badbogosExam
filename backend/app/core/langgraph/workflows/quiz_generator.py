@@ -39,7 +39,7 @@ class QuizGeneratorState(TypedDict):
     generated_questions: LLM이 생성한 문제 목록 (최종 결과)
     pdf_context  : PDF에서 추출한 관련 텍스트 (retrieve에서 채워짐)
     pdf_sources  : PDF 출처 정보 목록 (연도, 회차 등)
-    session_token: API Key 세션 토큰
+    attempts     : 문제 생성 시도 횟수 (TEMP: 재시도 제한용)
     """
     subject: str
     chapter: str
@@ -49,7 +49,7 @@ class QuizGeneratorState(TypedDict):
     generated_questions: List[dict]
     pdf_context: str
     pdf_sources: List[dict]
-    session_token: str
+    attempts: int
 
 
 async def retrieve_pdf_context(state: dict) -> dict:
@@ -78,7 +78,7 @@ async def analyze_question_patterns(state: dict) -> dict:
 
     분석 결과는 base_questions에 저장되고 create_question_variations에서 참조합니다.
     """
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     pdf_context = state.get("pdf_context", "")
     sources = state.get("pdf_sources", [])
     sources_text = ", ".join(s["label"] for s in sources[:5]) or "기출문제"
@@ -107,8 +107,7 @@ def create_quiz_generator():
       validate_quality 노드 후 quality_check()가 "pass"/"retry" 중 하나를 반환합니다.
       "retry" 시 generate_variations를 다시 실행합니다.
 
-    주의: 재시도가 무한히 반복될 수 있습니다.
-    실제 배포 환경에서는 최대 재시도 횟수를 state에 추가해 제한하는 것이 좋습니다.
+    TEMP(2단계에서 교체): quality_check가 MAX_QUIZ_ATTEMPTS 회까지만 생성을 시도합니다.
     """
     wf = StateGraph(QuizGeneratorState)
 

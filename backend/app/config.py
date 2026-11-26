@@ -31,9 +31,12 @@ class Settings(BaseSettings):
     upload_dir: str = "./data/study_materials"
     max_file_size: int = 10485760
 
-    # 기본 LLM 모델명 (사용자가 .env 에서 재정의 가능)
-    default_openai_model: str = "gpt-4o"
-    default_anthropic_model: str = "claude-sonnet-4-6"
+    # ── 로컬 LLM (Ollama) ─────────────────────────────────────────────────
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "gemma3:4b"
+    ollama_num_ctx: int = 8192       # 입력+출력 토큰 한도. 넘는 입력은 잘립니다
+    ollama_num_predict: int = 4096   # 한 번에 생성하는 최대 토큰 수
+    ollama_timeout: float = 600.0    # 응답이 이 시간(초) 동안 없으면 중단
 
     # ── LangSmith 트레이싱 설정 ──────────────────────────────────────────
     # LANGCHAIN_TRACING_V2=true 로 설정하면 모든 LLM 호출이 LangSmith에 기록됩니다

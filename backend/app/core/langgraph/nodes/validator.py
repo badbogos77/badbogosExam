@@ -5,29 +5,13 @@ LangGraph에서 조건부 엣지(conditional edge)란 다음 노드를 동적으
 일반 노드: state → 업데이트된 state 반환
 조건부 엣지 함수: state → 다음 노드 이름(문자열) 반환
 
-사용 위치:
-  - validate_answer, validate_questions: 일반 노드 (state 변환)
-  - quality_check, should_validate: 조건부 엣지 함수 (경로 결정)
+사용 위치 (Quiz Generator):
+  - validate_questions: 일반 노드 (state 변환)
+  - quality_check     : 조건부 엣지 함수 (경로 결정)
 """
 
-from app.services.llm_service import LLMService
-from langchain_core.messages import HumanMessage
-
-_svc = LLMService()
-
-
-async def validate_answer(state: dict) -> dict:
-    """
-    [학습] QA Agent 노드: 답변 품질을 기본 검증합니다.
-
-    답변이 20자 미만으로 너무 짧으면 "(검증: 더 자세한 답변이 필요합니다.)" 메시지를 추가합니다.
-    실질적인 재생성이 아닌 경고 메시지 추가만 합니다.
-    """
-    answer = state.get("answer", "")
-    if len(answer) < 20:
-        improved = answer + "\n\n(검증: 더 자세한 답변이 필요합니다.)"
-        return {**state, "answer": improved}
-    return state
+# TEMP(2단계에서 교체): GPU 과점유를 막기 위한 생성 시도 상한 (최초 1회 + 재시도 2회)
+MAX_QUIZ_ATTEMPTS = 3
 
 
 async def validate_questions(state: dict) -> dict:
@@ -40,6 +24,7 @@ async def validate_questions(state: dict) -> dict:
       3. correct_answer가 정수(int)일 것
 
     조건을 충족하지 못한 문제는 필터링합니다.
+    attempts는 생성 시도 횟수이며 이 노드를 지날 때마다 1씩 늘어납니다.
     """
     questions = state.get("generated_questions", [])
     valid = [
@@ -48,7 +33,7 @@ async def validate_questions(state: dict) -> dict:
         and len(q.get("options", [])) == 4          # 보기 정확히 4개
         and isinstance(q.get("correct_answer"), int) # 정답이 정수
     ]
-    return {**state, "generated_questions": valid}
+    return {**state, "generated_questions": valid, "attempts": state.get("attempts", 0) + 1}
 
 
 def quality_check(state: dict) -> str:
@@ -63,6 +48,9 @@ def quality_check(state: dict) -> str:
       10문제 요청 → 8개 이상이면 통과
       이전에는 50% 기준이었으나, 품질 향상을 위해 80%로 상향 조정했습니다.
 
+    TEMP(2단계에서 교체): MAX_QUIZ_ATTEMPTS 회를 시도하면 기준에 못 미쳐도
+    "pass"를 반환합니다. 유효한 문제가 0개인 경우는 quiz 라우트가 오류로 처리합니다.
+
     add_conditional_edges(
         "validate_quality",
         quality_check,                        ← 이 함수
@@ -73,26 +61,6 @@ def quality_check(state: dict) -> str:
     required = state.get("num_questions", 10)
     if len(questions) >= max(1, int(required * 0.8)):  # 80% 이상이면 통과
         return "pass"
+    if state.get("attempts", 0) >= MAX_QUIZ_ATTEMPTS:
+        return "pass"
     return "retry"
-
-
-def should_validate(state: dict) -> str:
-    """
-    [학습] 조건부 엣지 함수: QA 답변이 검증이 필요한지 결정합니다.
-
-    반환값이 노드 이름으로 사용됩니다:
-      "validate" → validate_answer 노드로 이동
-      "end"      → evaluate 노드로 이동 (검증 건너뜀)
-
-    50자 미만이면 너무 짧은 답변으로 판단해 검증을 거칩니다.
-
-    add_conditional_edges(
-        "answer",
-        should_validate,                      ← 이 함수
-        {"validate": "validate", "end": "evaluate"}
-    )
-    """
-    answer = state.get("answer", "")
-    if len(answer) < 50:
-        return "validate"
-    return "end"

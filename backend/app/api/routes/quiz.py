@@ -13,7 +13,7 @@
   현재는 QuizSession 테이블(DB)에 저장해 서버 재시작 후에도 유지됩니다.
 """
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, HTTPException, Query
 from app.services.langgraph_service import LangGraphService
 from app.services.quiz_service import QuizService
 from app.models.schemas import QuizGenerateRequest, QuizSubmitRequest
@@ -66,10 +66,7 @@ def _load_quiz_session(quiz_id: str):
 
 
 @router.post("/generate")
-async def generate_quiz(
-    req: QuizGenerateRequest,
-    x_session_token: str = Header(..., alias="X-Session-Token"),
-):
+async def generate_quiz(req: QuizGenerateRequest):
     """
     [학습] LangGraph Quiz Generator로 퀴즈를 생성합니다.
 
@@ -82,8 +79,11 @@ async def generate_quiz(
     """
     svc = LangGraphService()
     quiz = await svc.generate_quiz(
-        req.subject, req.chapter, req.num_questions, req.difficulty, x_session_token
+        req.subject, req.chapter, req.num_questions, req.difficulty
     )
+    # TEMP(2단계에서 교체): 재시도 한도까지 유효한 문제가 없으면 빈 퀴즈를 저장하지 않습니다
+    if not quiz["questions"]:
+        raise HTTPException(502, "문제를 생성하지 못했습니다. 잠시 후 다시 시도해주세요.")
     # 서버 재시작 후에도 제출 가능하도록 DB에 영속화
     _save_quiz_session(quiz, req.subject, req.chapter)
     return {
@@ -128,7 +128,6 @@ async def get_results(quiz_id: str):
 
 @router.post("/analyze")
 async def analyze_wrong_answers(
-    x_session_token: str = Header(..., alias="X-Session-Token"),
     subject: str = Query(None, description="특정 과목만 분석 (없으면 전체)"),
 ):
     """
@@ -172,7 +171,7 @@ async def analyze_wrong_answers(
         }
 
     svc = LangGraphService()
-    result = await svc.analyze_wrong_answers(wrong_answers, x_session_token)
+    result = await svc.analyze_wrong_answers(wrong_answers)
     return {
         "total_analyzed": len(wrong_answers),
         "patterns": result.get("patterns", []),

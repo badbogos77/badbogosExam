@@ -48,7 +48,6 @@ class StudyOrganizerState(TypedDict):
     key_concepts: List[str]
     examples: List[dict]
     summary: str
-    session_token: str
 
 
 async def retrieve_pdf_context(state: dict) -> dict:

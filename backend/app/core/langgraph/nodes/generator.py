@@ -36,7 +36,7 @@ async def add_practice_examples(state: dict) -> dict:
 
     파싱 실패 시 빈 리스트를 반환합니다 (예외를 전파하지 않음).
     """
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     prompt = EXAMPLES_PROMPT.format(
         concepts=", ".join(state["key_concepts"][:5]),  # 상위 5개 개념만 사용
         subject=state["subject"],
@@ -70,7 +70,7 @@ async def create_question_variations(state: dict) -> dict:
 
     _fallback_questions: LLM 파싱 실패 시 최소한의 더미 문제를 반환합니다.
     """
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     subject_key = state["subject"]
     # 과목별 출제 특성 (없는 과목이면 기본 안내문 사용)
     subject_exam_style = SUBJECT_EXAM_STYLE.get(subject_key, "정보처리감리사 시험 스타일로 출제하세요.")
@@ -117,7 +117,7 @@ async def add_detailed_explanations(state: dict) -> dict:
     if not questions:
         return state
 
-    llm = _svc.get_llm(state["session_token"])
+    llm = _svc.get_llm()
     questions_json = json.dumps(questions, ensure_ascii=False, indent=2)
     prompt = EXPLANATION_PROMPT.format(questions=questions_json)
     response = await llm.ainvoke([HumanMessage(content=prompt)])
@@ -144,7 +144,7 @@ def _fallback_questions(state: dict) -> list:
     [학습] LLM 파싱 실패 시 반환하는 더미 문제 목록
 
     min(state["num_questions"], 3) → 최대 3개만 생성 (사용자 요청이 많아도 3개)
-    실제 시험 준비에는 도움이 안 되므로 "API Key를 확인하세요" 메시지를 포함합니다.
+    실제 시험 준비에는 도움이 안 되므로 "다시 시도해주세요" 메시지를 포함합니다.
     """
     return [
         {
@@ -152,7 +152,7 @@ def _fallback_questions(state: dict) -> list:
             "question": f"{state['subject']} 관련 문제 {i+1}",
             "options": ["보기 A", "보기 B", "보기 C", "보기 D"],
             "correct_answer": 0,
-            "explanation": "AI가 문제를 생성하지 못했습니다. API Key를 확인하세요.",
+            "explanation": "AI가 문제를 생성하지 못했습니다. 다시 시도해주세요.",
             "difficulty": state["difficulty"],
             "chapter": state["chapter"],
             "tags": [],

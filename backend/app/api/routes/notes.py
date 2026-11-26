@@ -14,7 +14,7 @@
   POST   /api/notes/analyze                        → 오답 패턴 분석
 """
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Query
 from app.models.database import SessionLocal, WrongAnswer
 from app.models.schemas import WrongAnswerCreate
 from app.services.langgraph_service import LangGraphService
@@ -99,10 +99,7 @@ async def list_wrong_answers(
 
 
 @router.post("/wrong-answers/{note_id}/detail")
-async def get_note_detail(
-    note_id: str,
-    x_session_token: str = Header(..., alias="X-Session-Token"),
-):
+async def get_note_detail(note_id: str):
     """
     [학습] LLM을 사용해 오답 문제의 상세 해설을 생성합니다.
 
@@ -129,7 +126,7 @@ async def get_note_detail(
 
     # [학습] DB 세션을 닫은 후 LLM 호출 (세션을 오래 열어두지 않음)
     svc = LLMService()
-    llm = svc.get_llm(x_session_token)
+    llm = svc.get_llm()
     prompt = NOTES_DETAIL_PROMPT.format(**note_data)   # 딕셔너리 언패킹으로 format 적용
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     return {
@@ -161,10 +158,7 @@ async def toggle_important(note_id: str):
 
 
 @router.post("/analyze")
-async def analyze_wrong_patterns(
-    x_session_token: str = Header(..., alias="X-Session-Token"),
-    subject: str = Query(None),
-):
+async def analyze_wrong_patterns(subject: str = Query(None)):
     """
     [학습] 미해결 오답을 분석해 패턴, 취약 주제, 학습 계획을 반환합니다.
 
@@ -200,7 +194,7 @@ async def analyze_wrong_patterns(
         }
 
     svc = LangGraphService()
-    result = await svc.analyze_wrong_answers(wrong_list, x_session_token)
+    result = await svc.analyze_wrong_answers(wrong_list)
     return {
         "total_analyzed": len(wrong_list),
         "patterns": result.get("patterns", []),

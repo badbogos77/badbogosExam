@@ -18,7 +18,7 @@ SSE 메시지 형식:
   data: {"type": "metadata", ...}\n\n  ← 부가 정보
 """
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from app.services.llm_service import LLMService
 from app.services.tavily_service import tavily
@@ -31,10 +31,7 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
 @router.post("/stream")
-async def chat_stream(
-    req: ChatRequest,
-    x_session_token: str = Header(..., alias="X-Session-Token"),
-):
+async def chat_stream(req: ChatRequest):
     """
     [학습] 챗봇 SSE 스트리밍 엔드포인트
 
@@ -54,9 +51,9 @@ async def chat_stream(
 
     svc = LLMService()
 
-    # ② 사전 추론 (think 단계): QA Agent의 reasoning_step 노드와 동일한 패턴
+    # ② 사전 추론 (think 단계): 답변 전에 LLM으로 핵심을 먼저 정리합니다
     # 검색 결과를 보고 핵심 개념을 정리한 후 답변에 활용합니다
-    think_llm = svc.get_llm(x_session_token, run_name="사전 추론", tags=["chat", "think"])
+    think_llm = svc.get_llm(run_name="사전 추론", tags=["chat", "think"])
     reasoning_prompt = (
         f"[검색 컨텍스트]\n{search_context[:800]}\n\n"
         f"[질문] {req.question}\n\n"
@@ -69,8 +66,8 @@ async def chat_stream(
         thinking = ""   # 사전 추론 실패 시 빈 문자열로 처리 (답변은 계속 진행)
 
     # ③ 최종 답변용 LLM 설정
-    llm = svc.get_llm(x_session_token, run_name="챗봇 답변", tags=["chat"])
-    eval_llm = svc.get_llm(x_session_token, run_name="챗봇 품질 평가", tags=["evaluate", "chat"])
+    llm = svc.get_llm(run_name="챗봇 답변", tags=["chat"])
+    eval_llm = svc.get_llm(run_name="챗봇 품질 평가", tags=["evaluate", "chat"])
 
     # 시스템 메시지: LLM의 역할을 정의합니다
     system_msg = (
