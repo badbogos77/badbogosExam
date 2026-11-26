@@ -57,7 +57,7 @@ async def security_headers(request: Request, call_next):
 
     - Content-Security-Policy (CSP):
         스크립트·스타일·연결 허용 출처를 명시적으로 제한합니다.
-        connect-src에 OpenAI, Anthropic, LangSmith API 도메인을 허용합니다.
+        connect-src는 같은 출처만 허용합니다.
     """
     res = await call_next(request)
     res.headers["X-Content-Type-Options"] = "nosniff"
@@ -65,8 +65,7 @@ async def security_headers(request: Request, call_next):
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-        "connect-src 'self' https://api.openai.com https://api.anthropic.com "
-        "https://api.smith.langchain.com"
+        "connect-src 'self'"
     )
     return res
 

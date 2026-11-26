@@ -1,7 +1,7 @@
 # 프로젝트 개요
 - 정보처리감리사 학습 사이트. Vue 3 프론트엔드와 FastAPI 백엔드로 구성된다.
-- 현재: 브라우저에서 입력한 API Key를 FastAPI에 등록(서버 메모리 세션)하고, 백엔드가 LangChain/LangGraph로 OpenAI 또는 Anthropic API를 호출한다.
-- 목표: LLM을 로컬(Ollama, gemma3:4b)로 전환하고, 기존 FastAPI 백엔드를 보강해 외부에 서비스한다.
+- 현재: 백엔드가 LangChain/LangGraph로 로컬 Ollama(gemma3:4b)를 호출한다. 인증이 아직 없으므로 127.0.0.1에서만 실행한다.
+- 목표: 로컬 LLM의 응답 품질을 개선하고, 인증과 요청 제한을 갖춰 외부에 서비스한다.
 
 # 환경
 - WSL2 Ubuntu 24.04, Ollama(127.0.0.1:11434), 파이썬은 venv 사용
