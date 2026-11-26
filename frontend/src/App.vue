@@ -1,8 +1,7 @@
 <template>
   <div class="min-h-screen" style="background-color: #F8F9FA;">
-    <ApiKeyBar />
     <AppHeader />
-    <main class="pt-24">
+    <main class="pt-14">
       <RouterView />
     </main>
     <ToastNotification />
@@ -10,7 +9,6 @@
 </template>
 
 <script setup>
-import ApiKeyBar from "@/components/Layout/ApiKeyBar.vue";
 import AppHeader from "@/components/Layout/AppHeader.vue";
 import ToastNotification from "@/components/Common/ToastNotification.vue";
 </script>

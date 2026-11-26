@@ -244,7 +244,7 @@
           <div v-if="!selectMode" class="mt-4 pt-3 border-t border-gray-100 flex items-center gap-3">
             <button
               @click="toggleDetail(note)"
-              :disabled="!isConfigured || loadingDetail === note.id"
+              :disabled="loadingDetail === note.id"
               class="flex items-center gap-2 text-sm font-medium text-velog-600 hover:text-velog-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <span>{{ loadingDetail === note.id ? "⏳" : (expandedNote === note.id ? "▲" : "🔍") }}</span>
@@ -257,7 +257,6 @@
             >
               <span>💾</span> MD 저장
             </button>
-            <span v-if="!isConfigured" class="text-xs text-amber-500">API Key 필요</span>
           </div>
         </div>
 
@@ -335,7 +334,6 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from "vue";
 import { useNotesStore } from "@/stores/notes";
-import { useApiKeyStore } from "@/stores/apiKey";
 import { useToast } from "@/composables/useToast";
 import api from "@/services/api";
 import EmptyState from "@/components/Common/EmptyState.vue";
@@ -344,11 +342,9 @@ import MarkdownRenderer from "@/components/Common/MarkdownRenderer.vue";
 const LABELS = ["①", "②", "③", "④"];
 
 const store = useNotesStore();
-const apiStore = useApiKeyStore();
 const { showToast } = useToast();
 
 const loading = computed(() => store.loading);
-const isConfigured = computed(() => apiStore.isConfigured);
 
 const activeSubject = ref("");
 const searchQuery = ref("");

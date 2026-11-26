@@ -1,11 +1,11 @@
 <template>
-  <div class="max-w-screen-xl mx-auto w-full flex flex-col h-[calc(100vh-96px)]">
+  <div class="max-w-screen-xl mx-auto w-full flex flex-col h-[calc(100vh-56px)]">
     <!-- 채팅 헤더 -->
     <div class="bg-white border-b border-gray-100 px-6 py-3 flex items-center gap-3 shadow-sm">
       <div class="w-9 h-9 rounded-full bg-velog-100 grid place-items-center text-lg shrink-0">🤖</div>
       <div class="flex-1 min-w-0">
         <p class="font-bold text-gray-900 text-sm">정보처리감리사 학습 도우미</p>
-        <p class="text-xs text-gray-400">{{ modelLabel }}</p>
+        <p class="text-xs text-gray-400">로컬 AI (Ollama)</p>
       </div>
       <select
         v-model="selectedSubject"
@@ -119,12 +119,9 @@
 
     <!-- 입력 영역 -->
     <div class="bg-white border-t border-gray-100 px-4 py-3">
-      <div v-if="!isConfigured" class="text-center text-amber-600 text-xs mb-2">
-        ⚠️ 상단에서 API Key를 먼저 설정해주세요
-      </div>
       <InputArea
         @send="sendMessage"
-        :disabled="isStreaming || thinking || !isConfigured"
+        :disabled="isStreaming || thinking"
         placeholder="질문을 입력하세요 (Enter 전송)"
       />
     </div>
@@ -171,8 +168,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from "vue";
-import { useApiKeyStore } from "@/stores/apiKey";
+import { ref, nextTick, onMounted } from "vue";
 import { useStreamChat } from "@/composables/useStreamChat";
 import { useToast } from "@/composables/useToast";
 import api from "@/services/api";
@@ -184,16 +180,8 @@ import MarkdownRenderer from "@/components/Common/MarkdownRenderer.vue";
 import ConfidenceBadge from "@/components/Common/ConfidenceBadge.vue";
 import EvaluationPanel from "@/components/Common/EvaluationPanel.vue";
 
-const store = useApiKeyStore();
 const { isStreaming, streamingText, lastMetadata, streamMessage } = useStreamChat();
 const { showToast } = useToast();
-
-const isConfigured = computed(() => store.isConfigured);
-const modelLabel = computed(() =>
-  store.isConfigured
-    ? `${store.provider === "openai" ? "OpenAI" : "Anthropic"} · ${store.modelName}`
-    : "API Key 미설정",
-);
 
 const messages = ref([]);
 const thinking = ref(false);

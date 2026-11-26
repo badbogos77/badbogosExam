@@ -1,5 +1,4 @@
 import { ref } from "vue";
-import { useApiKeyStore } from "@/stores/apiKey";
 
 export function useStreamChat() {
   const isStreaming = ref(false);
@@ -7,9 +6,6 @@ export function useStreamChat() {
   const lastMetadata = ref(null); // { confidence, sources, evaluation, search_query }
 
   async function streamMessage(question, subject, sessionId, onToken, onMetadata) {
-    const store = useApiKeyStore();
-    if (!store.isConfigured) throw new Error("API Key를 먼저 입력해주세요.");
-
     isStreaming.value = true;
     streamingText.value = "";
     lastMetadata.value = null;
@@ -18,10 +14,7 @@ export function useStreamChat() {
       `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api/chat/stream`,
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...store.getHeaders(),
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, subject, session_id: sessionId }),
       },
     );

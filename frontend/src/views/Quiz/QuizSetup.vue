@@ -80,13 +80,12 @@
       <!-- 시작 버튼 -->
       <button
         @click="startQuiz"
-        :disabled="loading || !apiConfigured"
+        :disabled="loading"
         class="btn-primary w-full py-3 text-base"
       >
         <span v-if="loading" class="flex items-center justify-center gap-2">
           <span class="animate-spin">⏳</span> 문제 생성 중...
         </span>
-        <span v-else-if="!apiConfigured">🔑 API Key 필요</span>
         <span v-else>🚀 시험 시작</span>
       </button>
     </div>
@@ -96,17 +95,14 @@
 <script setup>
 import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useApiKeyStore } from "@/stores/apiKey";
 import { useQuizStore } from "@/stores/quiz";
 import { useToast } from "@/composables/useToast";
 import api from "@/services/api";
 
 const router = useRouter();
-const apiStore = useApiKeyStore();
 const quizStore = useQuizStore();
 const { showToast } = useToast();
 
-const apiConfigured = computed(() => apiStore.isConfigured);
 const loading = ref(false);
 const loadingChapters = ref(false);
 const subjects = ref([]);

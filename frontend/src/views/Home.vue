@@ -9,17 +9,6 @@
         <p class="mt-1 text-gray-500">오늘도 꾸준히 학습하여 목표에 한 걸음 더 다가가세요.</p>
       </div>
 
-      <div
-        v-if="!isConfigured"
-        class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center gap-3"
-      >
-        <span class="text-2xl">🔑</span>
-        <div>
-          <p class="font-semibold text-amber-800">API Key를 설정해야 AI 기능을 사용할 수 있습니다.</p>
-          <p class="text-sm text-amber-600">화면 상단의 입력 바에서 API Key를 입력해주세요.</p>
-        </div>
-      </div>
-
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatsCard icon="📚" label="총 학습 시간" :value="`${stats.total_study_time}분`" color="blue" />
         <StatsCard icon="✅" label="문제 풀이" :value="`${stats.quiz_attempts}문제`" color="green" />
@@ -56,16 +45,13 @@
 
 <script setup>
 import { computed, onMounted } from "vue";
-import { useApiKeyStore } from "@/stores/apiKey";
 import { useDashboardStore } from "@/stores/dashboard";
 import StatsCard from "@/components/Dashboard/StatsCard.vue";
 import ProgressChart from "@/components/Dashboard/ProgressChart.vue";
 import WeakTopics from "@/components/Dashboard/WeakTopics.vue";
 
-const apiStore = useApiKeyStore();
 const dashStore = useDashboardStore();
 
-const isConfigured = computed(() => apiStore.isConfigured);
 const stats = computed(() => dashStore.stats);
 const progress = computed(() => dashStore.progress);
 

@@ -10,7 +10,7 @@
     <div class="flex items-start gap-8">
       <!-- 사이드바 -->
       <aside class="hidden lg:block w-60 shrink-0">
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-card p-4 sticky top-28">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-card p-4 sticky top-20">
           <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">과목 목록</p>
           <RouterLink
             v-for="s in allSubjects"
@@ -47,19 +47,13 @@
           />
         </div>
 
-        <!-- API 키 경고 -->
-        <div v-if="!apiConfigured" class="mb-5 bg-amber-50 border border-amber-100 rounded-xl p-4 text-sm text-amber-700 flex items-start gap-2">
-          <span>⚠️</span>
-          <span>상단에서 API Key를 입력하면 AI 학습자료를 생성할 수 있습니다.</span>
-        </div>
-
         <!-- 챕터 그리드 -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <button
             v-for="ch in filteredChapters"
             :key="ch.id"
             @click="organize(ch)"
-            :disabled="organizing === ch.id || !apiConfigured"
+            :disabled="organizing === ch.id"
             class="chapter-item text-left group disabled:opacity-50 disabled:cursor-not-allowed"
             :class="{ 'chapter-item-active': organizing === ch.id }"
           >
@@ -90,13 +84,11 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useApiKeyStore } from "@/stores/apiKey";
 import { useToast } from "@/composables/useToast";
 import api from "@/services/api";
 
 const route = useRoute();
 const router = useRouter();
-const apiStore = useApiKeyStore();
 const { showToast } = useToast();
 
 const subjectId = route.params.subjectId;
@@ -105,7 +97,6 @@ const subjectName = ref("");
 const allSubjects = ref([]);
 const organizing = ref(null);
 const searchQuery = ref("");
-const apiConfigured = computed(() => apiStore.isConfigured);
 
 const filteredChapters = computed(() =>
   chapters.value.filter(ch =>

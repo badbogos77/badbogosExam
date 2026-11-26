@@ -25,7 +25,7 @@
     <div v-else class="flex items-start gap-8">
       <!-- 사이드바 -->
       <aside class="hidden xl:block w-52 shrink-0">
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-card p-4 sticky top-28 space-y-2">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-card p-4 sticky top-20 space-y-2">
           <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">파일 정보</p>
           <div class="text-xs text-gray-500 space-y-2 mb-4">
             <div class="flex items-center gap-2">

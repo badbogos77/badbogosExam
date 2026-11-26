@@ -1,5 +1,5 @@
 <template>
-  <header class="fixed top-10 inset-x-0 z-40 bg-white border-b border-gray-100 shadow-sm">
+  <header class="fixed top-0 inset-x-0 z-40 bg-white border-b border-gray-100 shadow-sm">
     <div class="max-w-screen-xl mx-auto px-6 py-3 flex items-center gap-6">
       <RouterLink to="/" class="font-bold text-velog-600 text-lg flex items-center gap-1.5">
         <span class="text-xl">📋</span>

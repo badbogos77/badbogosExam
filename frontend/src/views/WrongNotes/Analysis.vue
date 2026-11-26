@@ -4,11 +4,7 @@
     <h1 class="text-2xl font-bold text-gray-800 mb-2">🔍 AI 오답 패턴 분석</h1>
     <p class="text-sm text-gray-400 mb-6">LangGraph Analysis Agent가 오답을 분석하고 맞춤 학습 계획을 생성합니다.</p>
 
-    <div v-if="!apiConfigured" class="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-700 text-sm">
-      ⚠️ API Key를 먼저 설정해주세요.
-    </div>
-
-    <div v-else-if="loading" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
+    <div v-if="loading" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
       <p class="text-gray-400 animate-pulse text-sm mb-1">AI가 오답을 분석 중입니다...</p>
       <p class="text-xs text-gray-300">패턴 분석 → 취약 주제 도출 → 학습 계획 생성</p>
     </div>
@@ -54,22 +50,19 @@
       분석 시작 버튼을 눌러 오답 패턴을 분석하세요.
     </div>
 
-    <button v-if="apiConfigured && !loading" @click="analyze" class="btn-primary mt-5 w-full">
+    <button v-if="!loading" @click="analyze" class="btn-primary mt-5 w-full">
       {{ result ? "다시 분석하기" : "분석 시작" }}
     </button>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
-import { useApiKeyStore } from "@/stores/apiKey";
+import { ref } from "vue";
 import { useToast } from "@/composables/useToast";
 import api from "@/services/api";
 
-const apiStore = useApiKeyStore();
 const { showToast } = useToast();
 
-const apiConfigured = computed(() => apiStore.isConfigured);
 const loading = ref(false);
 const result = ref(null);
 

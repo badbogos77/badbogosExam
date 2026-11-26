@@ -1,33 +1,11 @@
 import axios from "axios";
-import { useApiKeyStore } from "@/stores/apiKey";
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:8000",
   headers: { "Content-Type": "application/json" },
 });
 
-apiClient.interceptors.request.use((config) => {
-  const store = useApiKeyStore();
-  Object.assign(config.headers, store.getHeaders());
-  return config;
-});
-
-apiClient.interceptors.response.use(
-  (res) => res,
-  (err) => {
-    if (err.response?.status === 401) {
-      const store = useApiKeyStore();
-      store.sessionToken = null;
-    }
-    return Promise.reject(err);
-  },
-);
-
 export default {
-  auth: {
-    registerKey: (data) => apiClient.post("/api/auth/register-key", data),
-    revokeKey: ()       => apiClient.delete("/api/auth/revoke-key"),
-  },
   study: {
     getSubjects:      ()         => apiClient.get("/api/study/subjects"),
     getChapters:      (sub)      => apiClient.get(`/api/study/subjects/${sub}/chapters`),
@@ -70,9 +48,5 @@ export default {
   dashboard: {
     getStats:    () => apiClient.get("/api/dashboard/stats"),
     getProgress: () => apiClient.get("/api/dashboard/progress"),
-  },
-  langsmith: {
-    getStatus: ()              => apiClient.get("/api/langsmith/status"),
-    toggle:    (enabled)       => apiClient.post("/api/langsmith/toggle", { enabled }),
   },
 };
