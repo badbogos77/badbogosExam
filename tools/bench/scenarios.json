@@ -1,0 +1,44 @@
+{
+  "profiles": {
+    "minimal": ["quiz01", "quiz03", "quiz04", "quiz06"],
+    "full": ["study", "chat", "note_detail", "analysis", "quiz01", "quiz02", "quiz03", "quiz04", "quiz05", "quiz06", "quiz07", "quiz08", "quiz09", "quiz10"]
+  },
+  "scenarios": [
+    {"id": "study", "type": "study", "body": {"subject": "audit", "chapter": "감리 절차", "past_exams": []}},
+    {"id": "chat", "type": "chat", "body": {"question": "정보시스템 감리 절차의 주요 단계를 설명해 주세요.", "subject": "audit"}},
+    {"id": "note_detail", "type": "note_detail", "note_id": "bench-note-1"},
+    {"id": "analysis", "type": "analysis"},
+    {"id": "quiz01", "type": "quiz", "body": {"subject": "audit", "chapter": "감리 절차", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz02", "type": "quiz", "body": {"subject": "audit", "chapter": "감리 법제도 구조", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz03", "type": "quiz", "body": {"subject": "db", "chapter": "데이터베이스 설계 및 정규화 (1NF~BCNF)", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz04", "type": "quiz", "body": {"subject": "db", "chapter": "NoSQL", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz05", "type": "quiz", "body": {"subject": "security", "chapter": "대칭키 암호화 (DES, AES, SEED 등)", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz06", "type": "quiz", "body": {"subject": "security", "chapter": "전자서명", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz07", "type": "quiz", "body": {"subject": "sw_eng", "chapter": "SW 테스트 기법 (블랙박스/화이트박스)", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz08", "type": "quiz", "body": {"subject": "sw_eng", "chapter": "CMMI V2.0", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz09", "type": "quiz", "body": {"subject": "system_arch", "chapter": "IPv6 기술", "num_questions": 5, "difficulty": "medium"}},
+    {"id": "quiz10", "type": "quiz", "body": {"subject": "biz_plan", "chapter": "원가관리 (기성고/획득가치 EVM)", "num_questions": 5, "difficulty": "medium"}}
+  ],
+  "seed_notes": [
+    {"id": "bench-note-1", "question_id": "B1", "subject": "db", "chapter": "데이터베이스 설계 및 정규화 (1NF~BCNF)",
+     "question_text": "제3정규형(3NF)을 만족시키기 위해 제거해야 하는 것은?",
+     "options": ["부분 함수 종속", "이행적 함수 종속", "다치 종속", "조인 종속"], "selected_answer": 0, "correct_answer": 1,
+     "explanation": "3NF는 2NF를 만족하면서 기본키가 아닌 속성 사이의 이행적 함수 종속을 제거한 상태이다.", "source_label": "측정용 고정 문제", "key_summary": ""},
+    {"id": "bench-note-2", "question_id": "B2", "subject": "db", "chapter": "동시성 제어 (Locking, MVCC)",
+     "question_text": "기본 2단계 로킹 규약(2PL)이 보장하는 것은?",
+     "options": ["교착상태 방지", "충돌 직렬 가능성", "기아 현상 방지", "연쇄 복귀 방지"], "selected_answer": 0, "correct_answer": 1,
+     "explanation": "기본 2PL은 충돌 직렬 가능성을 보장하지만 교착상태는 발생할 수 있다.", "source_label": "측정용 고정 문제", "key_summary": ""},
+    {"id": "bench-note-3", "question_id": "B3", "subject": "security", "chapter": "대칭키 암호화 (DES, AES, SEED 등)",
+     "question_text": "AES의 블록 크기는?",
+     "options": ["64비트", "128비트", "192비트", "256비트"], "selected_answer": 0, "correct_answer": 1,
+     "explanation": "AES의 블록 크기는 128비트이고 키 길이는 128, 192, 256비트이다.", "source_label": "측정용 고정 문제", "key_summary": ""},
+    {"id": "bench-note-4", "question_id": "B4", "subject": "security", "chapter": "전자서명",
+     "question_text": "전자서명이 직접 제공하지 않는 보안 서비스는?",
+     "options": ["인증", "무결성", "부인 방지", "기밀성"], "selected_answer": 0, "correct_answer": 3,
+     "explanation": "전자서명은 인증, 무결성, 부인 방지를 제공하며 기밀성에는 별도의 암호화가 필요하다.", "source_label": "측정용 고정 문제", "key_summary": ""},
+    {"id": "bench-note-5", "question_id": "B5", "subject": "sw_eng", "chapter": "SW 테스트 기법 (블랙박스/화이트박스)",
+     "question_text": "다음 중 화이트박스 테스트 기법은?",
+     "options": ["동등 분할", "경계값 분석", "기본 경로 테스트", "원인-결과 그래프"], "selected_answer": 0, "correct_answer": 2,
+     "explanation": "기본 경로 테스트는 프로그램의 제어 구조를 이용하는 화이트박스 기법이다.", "source_label": "측정용 고정 문제", "key_summary": ""}
+  ]
+}

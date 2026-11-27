@@ -49,3 +49,6 @@ Thumbs.db
 
 # Claude Code 개인 설정
 .claude/settings.local.json
+
+# 측정 원본 결과 (기출 발췌가 포함되므로 커밋하지 않음)
+bench_results/
