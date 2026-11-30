@@ -9,6 +9,7 @@ format 으로 형태를 강제해도 다음 경우는 실패할 수 있어 여�
 
 import json
 
+import httpx
 from langchain_core.messages import HumanMessage
 from ollama import ResponseError
 from pydantic import ValidationError
@@ -16,6 +17,21 @@ from pydantic import ValidationError
 
 class LLMOutputError(Exception):
     """LLM 응답이 정해진 형식에 맞지 않거나 생성이 중단된 경우. 메시지는 사용자에게 보여줍니다."""
+
+
+# main.py 가 예외 처리기를 등록하는 AI 호출 오류 유형
+LLM_ERRORS = (LLMOutputError, ConnectionError, httpx.ConnectError, httpx.TimeoutException)
+
+
+def describe_llm_error(exc: Exception):
+    """AI 호출 오류를 (HTTP 상태, 사용자 메시지)로 바꿉니다. 내부 오류 문구는 노출하지 않습니다."""
+    if isinstance(exc, LLMOutputError):
+        return 502, f"{exc} 다시 시도해주세요."
+    if isinstance(exc, (ConnectionError, httpx.ConnectError)):
+        return 503, "AI 서버(Ollama)에 연결할 수 없습니다. 서버 상태를 확인해주세요."
+    if isinstance(exc, httpx.TimeoutException):
+        return 504, "AI 응답 시간이 초과됐습니다. 잠시 후 다시 시도해주세요."
+    return 500, "AI 처리 중 오류가 발생했습니다."
 
 
 async def invoke_structured(llm, schema, prompt: str):

@@ -16,14 +16,6 @@ SUBJECT_EXAM_STYLE:
   키: LangGraphService에서 전달하는 subject 값 (예: "audit", "db")
 """
 
-PATTERN_ANALYSIS_PROMPT = """
-다음은 정보처리감리사 시험 '{subject}' 과목의 기출문제 패턴 분석 요청입니다.
-챕터: {chapter}
-난이도: {difficulty}
-
-기출문제에서 자주 출제되는 유형과 핵심 키워드를 분석하세요.
-"""
-
 QUIZ_GENERATION_PROMPT = """
 당신은 정보처리감리사 시험 전문가입니다.
 
@@ -67,28 +59,7 @@ QUIZ_GENERATION_PROMPT = """
 }}
 
 기출 자료에서 출처를 특정하기 어려운 경우 source_label을 "기출 변형"으로 작성하세요.
-"""
-
-EXPLANATION_PROMPT = """
-당신은 정보처리감리사 시험 전문가입니다.
-다음 시험 문제들의 해설을 더 상세하고 교육적으로 보강하세요.
-
-{questions}
-
-각 문제에 대해 아래 내용을 포함한 심층 해설을 작성하세요:
-- 정답이 왜 맞는지 근거 설명
-- 오답 선택지가 왜 틀렸는지 각각 설명
-- 관련 핵심 개념 보충 설명
-- 기출 출제 포인트 (알고 있는 경우)
-
-반드시 다음 JSON 배열 형식으로만 응답하세요:
-[
-  {{
-    "id": "문제ID",
-    "explanation": "보강된 상세 해설 내용"
-  }}
-]
-"""
+{avoid_section}"""
 
 SUBJECT_EXAM_STYLE = {
     "audit": (

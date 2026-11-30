@@ -1,12 +1,11 @@
 """
 [학습] app/core/langgraph/nodes/generator.py — 문제/예시 생성 노드
 
-Study Organizer의 예시 생성과 Quiz Generator의 문제 생성·해설 보강을 담당합니다.
+Study Organizer의 예시 생성과 Quiz Generator의 문제 생성을 담당합니다.
 
 노드 목록:
   - add_practice_examples    : Study Organizer용 예시 문제 3개 생성
-  - create_question_variations : Quiz Generator용 4지선다 문제 생성
-  - add_detailed_explanations  : 생성된 문제의 해설 심층 보강
+  - create_question_variations : Quiz Generator용 4지선다 문제 한 묶음 생성 (해설 포함)
 
 구조화 출력:
   문제와 예시는 llm_schemas.py 의 스키마를 format 으로 지정해 JSON 객체로 받습니다.
@@ -14,11 +13,11 @@ Study Organizer의 예시 생성과 Quiz Generator의 문제 생성·해설 보�
 
 from app.services.llm_service import LLMService
 from app.core.prompts.study_prompts import EXAMPLES_PROMPT
-from app.core.prompts.quiz_prompts import QUIZ_GENERATION_PROMPT, EXPLANATION_PROMPT, SUBJECT_EXAM_STYLE
+from app.core.prompts.quiz_prompts import QUIZ_GENERATION_PROMPT, SUBJECT_EXAM_STYLE
+from app.core.langgraph.nodes.validator import MAX_ATTEMPTS_PER_BATCH, filter_questions
 from app.models.llm_schemas import ExampleSet, quiz_batch
 from app.services.structured_output import LLMOutputError, invoke_structured
 from langchain_core.messages import HumanMessage
-import json
 import logging
 import uuid
 
@@ -46,18 +45,29 @@ async def add_practice_examples(state: dict) -> dict:
     return {**state, "examples": [example.model_dump() for example in result.examples]}
 
 
+def _avoid_section(questions: list) -> str:
+    """이미 만든 문제를 알려 중복 생성을 줄입니다."""
+    if not questions:
+        return ""
+    listed = "\n".join(f"- {q['question'][:80]}" for q in questions[-20:])
+    return f"\n아래 문제는 이미 만들었습니다. 같은 내용을 묻지 말고 다른 개념을 출제하세요:\n{listed}\n"
+
+
 async def create_question_variations(state: dict) -> dict:
     """
-    [학습] Quiz Generator 노드: 4지선다 변형 문제를 생성합니다.
+    [학습] Quiz Generator 노드: LLM을 한 번 호출해 현재 묶음의 4지선다 문제를 만듭니다.
 
     SUBJECT_EXAM_STYLE[subject_key] → 과목별 출제 특성을 프롬프트에 주입합니다.
     예) "audit" → "1과목(감리)은 법령·지침 조문 암기..."
-    이를 통해 LLM이 과목 특성에 맞는 문제를 생성합니다.
 
-    id, difficulty, chapter 는 모델에게 맡기지 않고 서버가 요청값으로 지정합니다.
-    형식 오류면 빈 목록을 넘겨 validate_questions → quality_check 가 재시도를 결정합니다.
+    pending_batches[0] 은 현재 묶음에서 더 필요한 문제 수입니다.
+    부족하면 부족한 수만 다시 요청하고, MAX_ATTEMPTS_PER_BATCH 회를 시도하면 다음 묶음으로 넘어갑니다.
+    id, difficulty, chapter 는 모델에게 맡기지 않고 서버가 지정합니다.
+    Ollama 연결 실패·시간 초과는 재시도하지 않고 그대로 전달합니다.
     """
-    schema = quiz_batch(state["num_questions"])
+    need = state["pending_batches"][0]
+    accepted = state["generated_questions"]
+    schema = quiz_batch(need)
     llm = _svc.get_llm(temperature=0.3, schema=schema)
     subject_key = state["subject"]
     # 과목별 출제 특성 (없는 과목이면 기본 안내문 사용)
@@ -67,64 +77,46 @@ async def create_question_variations(state: dict) -> dict:
         subject=state["subject"],
         chapter=chapter,
         difficulty=state["difficulty"],
-        num_questions=state["num_questions"],
+        num_questions=need,
         pdf_context=state.get("pdf_context", "기출 자료를 불러오지 못했습니다."),
         subject_exam_style=subject_exam_style,
+        avoid_section=_avoid_section(accepted),
     )
+    reason = ""
     try:
         result = await invoke_structured(llm, schema, prompt)
+        candidates = [item.model_dump() for item in result.questions]
     except LLMOutputError as e:
-        logger.warning("[Quiz] 문제 생성 실패: %s", e)
-        return {**state, "generated_questions": []}
-    questions = [
+        candidates, reason = [], str(e)
+
+    valid, invalid, duplicate = filter_questions(candidates, accepted)
+    if invalid or duplicate:
+        reason = f"정답 검증 실패 {invalid}건, 중복 {duplicate}건"
+    new_questions = [
         {
             "id": f"Q{i}_{uuid.uuid4().hex[:6]}",
-            **item.model_dump(),
+            **question,
             "difficulty": state["difficulty"],
             "chapter": chapter,
             "tags": [],
         }
-        for i, item in enumerate(result.questions, 1)
+        for i, question in enumerate(valid[:need], len(accepted) + 1)
     ]
-    return {**state, "generated_questions": questions}
 
+    need -= len(new_questions)
+    attempts = state["batch_attempts"] + 1
+    rest = state["pending_batches"][1:]
+    if need > 0 and attempts < MAX_ATTEMPTS_PER_BATCH:
+        pending = [need] + rest        # 부족분만 다시 시도
+    else:
+        pending, attempts = rest, 0    # 다음 묶음으로
+    if reason:
+        logger.warning("[Quiz] 문제 생성 부족 (남은 %d문제): %s", need, reason)
 
-async def add_detailed_explanations(state: dict) -> dict:
-    """
-    [학습] Quiz Generator 노드: 생성된 문제의 해설을 LLM으로 심층 보강합니다.
-
-    create_question_variations가 생성한 기본 해설에 더해:
-    - 정답이 왜 맞는지
-    - 각 오답이 왜 틀렸는지
-    - 관련 핵심 개념 보충
-    - 기출 출제 포인트 등을 추가합니다.
-
-    LLM 응답 형식: [{"id": "Q1", "explanation": "..."}, ...]
-    id_map: id → 해설 딕셔너리로 변환해 O(1) 접근합니다.
-    원본 문제에 해설을 in-place로 업데이트합니다.
-    실패 시 기존 해설을 유지합니다 (무조건 성공 반환).
-    """
-    questions = state.get("generated_questions", [])
-    if not questions:
-        return state
-
-    llm = _svc.get_llm()
-    questions_json = json.dumps(questions, ensure_ascii=False, indent=2)
-    prompt = EXPLANATION_PROMPT.format(questions=questions_json)
-    response = await llm.ainvoke([HumanMessage(content=prompt)])
-
-    try:
-        start = response.content.find("[")
-        end = response.content.rfind("]") + 1
-        if start != -1 and end > start:
-            enriched = json.loads(response.content[start:end])
-            # [학습] id를 키로 하는 딕셔너리 생성 (빠른 검색을 위해)
-            id_map = {item["id"]: item for item in enriched if "id" in item}
-            # 각 문제를 찾아 해설을 덮어씁니다
-            for q in questions:
-                if q.get("id") in id_map and id_map[q["id"]].get("explanation"):
-                    q["explanation"] = id_map[q["id"]]["explanation"]
-    except Exception:
-        pass  # 파싱 실패 시 기존 해설 유지
-
-    return {**state, "generated_questions": questions}
+    return {
+        **state,
+        "generated_questions": accepted + new_questions,
+        "pending_batches": pending,
+        "batch_attempts": attempts,
+        "failure_reason": reason or state["failure_reason"],
+    }

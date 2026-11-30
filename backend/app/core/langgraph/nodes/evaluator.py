@@ -10,6 +10,7 @@ evaluation_service.evaluate_response()를 호출해 할루시네이션과 관련
 
 from app.services.llm_service import LLMService
 from app.services.evaluation_service import evaluate_response
+from app.config import settings
 
 _svc = LLMService()
 
@@ -23,7 +24,11 @@ async def evaluate_study_content(state: dict) -> dict:
     context는 원본 기출 자료(raw_content) 앞 3개만 사용합니다 (토큰 절약).
 
     tags=["evaluate", "study"] → 챗봇 평가와 구분됩니다.
+
+    STUDY_EVALUATION_ENABLED=false(기본)이면 LLM을 호출하지 않습니다.
     """
+    if not settings.study_evaluation_enabled:
+        return {**state, "evaluation": {}}
     llm = _svc.get_llm(
         run_name="학습자료 품질 평가",
         tags=["evaluate", "study"],

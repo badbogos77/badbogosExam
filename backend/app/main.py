@@ -13,7 +13,7 @@ from app.api.routes import langsmith as langsmith_router
 from app.middleware.log_sanitizer import setup_log_filter
 from app.models.database import init_db
 from app.core.langsmith_setup import init_langsmith, set_status
-from app.services.structured_output import LLMOutputError
+from app.services.structured_output import LLM_ERRORS, describe_llm_error
 from dotenv import load_dotenv
 import os
 
@@ -42,10 +42,14 @@ app.add_middleware(
 )
 
 
-@app.exception_handler(LLMOutputError)
-async def llm_output_error(request: Request, exc: LLMOutputError):
-    """AI 응답 형식 오류는 더미값 대신 원인이 담긴 502 로 알립니다."""
-    return JSONResponse(status_code=502, content={"detail": f"{exc} 다시 시도해주세요."})
+async def llm_error(request: Request, exc: Exception):
+    """AI 호출 오류는 더미값 대신 원인이 담긴 502/503/504 로 알립니다."""
+    status, message = describe_llm_error(exc)
+    return JSONResponse(status_code=status, content={"detail": message})
+
+
+for error_type in LLM_ERRORS:
+    app.add_exception_handler(error_type, llm_error)
 
 
 @app.middleware("http")

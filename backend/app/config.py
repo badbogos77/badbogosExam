@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     ollama_num_predict: int = 4096   # 한 번에 생성하는 최대 토큰 수
     ollama_timeout: float = 600.0    # 응답이 이 시간(초) 동안 없으면 중단
 
+    # 답변 품질 평가: 켜면 LLM 호출이 1회 늘고, 4B 모델의 점수는 신뢰도가 낮습니다
+    chat_evaluation_enabled: bool = False
+    study_evaluation_enabled: bool = False
+
     # ── LangSmith 트레이싱 설정 ──────────────────────────────────────────
     # LANGCHAIN_TRACING_V2=true 로 설정하면 모든 LLM 호출이 LangSmith에 기록됩니다
     langchain_tracing_v2: bool = False

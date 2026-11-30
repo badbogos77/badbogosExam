@@ -18,6 +18,7 @@
 from app.core.langgraph.workflows.study_organizer import create_study_organizer_graph
 from app.core.langgraph.workflows.quiz_generator import create_quiz_generator
 from app.core.langgraph.workflows.analysis_agent import create_analysis_agent
+from app.core.langgraph.nodes.validator import split_batches
 from typing import List, Optional
 import uuid
 
@@ -83,23 +84,25 @@ class LangGraphService:
         [학습] Quiz Generator 그래프를 실행하고 퀴즈 ID를 부여합니다.
 
         그래프 결과의 generated_questions를 꺼내 새 UUID와 time_limit을 계산합니다.
-        time_limit = 문제 수 × 90초 (문제당 1분 30초)
+        time_limit = 생성된 문제 수 × 90초 (문제당 1분 30초)
         """
         result = await self.quiz_graph.ainvoke({
             "subject": subject,
             "chapter": chapter or "",
             "difficulty": difficulty,
             "num_questions": num_questions,
-            "base_questions": [],
+            "pending_batches": split_batches(num_questions),
+            "batch_attempts": 0,
             "generated_questions": [],
-            "attempts": 0,
+            "failure_reason": "",
             "pdf_context": "",
             "pdf_sources": [],
         })
         return {
             "id": str(uuid.uuid4()),                          # 퀴즈 세션 UUID
             "questions": result.get("generated_questions", []),
-            "time_limit": num_questions * 90,                 # 초 단위 제한 시간
+            "failure_reason": result.get("failure_reason", ""),
+            "time_limit": len(result.get("generated_questions", [])) * 90,  # 초 단위 제한 시간
         }
 
     async def analyze_wrong_answers(

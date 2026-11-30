@@ -55,14 +55,6 @@
         <div v-else class="flex gap-3">
           <div class="w-8 h-8 rounded-full bg-velog-100 grid place-items-center text-sm shrink-0 mt-1">🤖</div>
           <div class="bg-white rounded-2xl rounded-tl-none px-4 py-3 shadow-sm border border-gray-100 max-w-3xl flex-1">
-            <!-- 사전 추론 (접기/펼치기) -->
-            <details v-if="msg.thinking" class="mb-3 group">
-              <summary class="text-xs text-gray-400 cursor-pointer hover:text-velog-500 transition-colors select-none flex items-center gap-1">
-                <span class="group-open:rotate-90 transition-transform inline-block">▶</span>
-                사전 추론 과정 보기
-              </summary>
-              <div class="mt-2 p-2.5 bg-gray-50 rounded-lg text-xs text-gray-500 leading-relaxed border-l-2 border-velog-200 whitespace-pre-wrap">{{ msg.thinking }}</div>
-            </details>
             <MarkdownRenderer :content="msg.content" />
 
             <!-- 신뢰도 + 출처 -->
@@ -168,7 +160,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from "vue";
+import { ref, reactive, nextTick, onMounted } from "vue";
 import { useStreamChat } from "@/composables/useStreamChat";
 import { useToast } from "@/composables/useToast";
 import api from "@/services/api";
@@ -180,7 +172,7 @@ import MarkdownRenderer from "@/components/Common/MarkdownRenderer.vue";
 import ConfidenceBadge from "@/components/Common/ConfidenceBadge.vue";
 import EvaluationPanel from "@/components/Common/EvaluationPanel.vue";
 
-const { isStreaming, streamingText, lastMetadata, streamMessage } = useStreamChat();
+const { isStreaming, streamingText, streamMessage } = useStreamChat();
 const { showToast } = useToast();
 
 const messages = ref([]);
@@ -215,30 +207,37 @@ async function sendMessage(text) {
   await nextTick();
   scrollToBottom();
 
+  let answer = null;
   try {
-    let full = "";
-    let msgMeta = null;
-    await streamMessage(
-      text,
-      selectedSubject.value,
-      null,
-      (token) => { full += token; scrollToBottom(); },
-      (meta) => { msgMeta = meta; },
-    );
-    messages.value.push({
-      id: Date.now() + 1,
-      role: "assistant",
-      content: full || streamingText.value,
-      timestamp: new Date(),
-      thinking: msgMeta?.thinking ?? null,
-      confidence: msgMeta?.confidence ?? null,
-      sources: msgMeta?.sources ?? [],
-      evaluation: msgMeta?.evaluation ?? null,
+    await streamMessage(text, selectedSubject.value, null, {
+      onToken: () => scrollToBottom(),
+      // 답변이 끝나면 바로 목록에 남기고 입력창을 풀어 줍니다
+      onDone: (content) => {
+        answer = reactive({
+          id: Date.now() + 1,
+          role: "assistant",
+          content,
+          timestamp: new Date(),
+          confidence: null,
+          sources: [],
+          evaluation: null,
+        });
+        messages.value.push(answer);
+        thinking.value = false;
+        nextTick(scrollToBottom);
+      },
+      onMetadata: (meta) => {
+        if (!answer) return;
+        answer.confidence = meta.confidence ?? null;
+        answer.sources = meta.sources ?? [];
+        answer.evaluation = meta.evaluation ?? null;
+      },
     });
   } catch (e) {
     showToast(e.message, "error");
   } finally {
-    thinking.value = false;
+    // 답변을 이미 확정했다면 다음 질문의 상태일 수 있으므로 바꾸지 않습니다
+    if (!answer) thinking.value = false;
     await nextTick();
     scrollToBottom();
   }

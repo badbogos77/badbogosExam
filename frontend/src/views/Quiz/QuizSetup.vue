@@ -152,12 +152,13 @@ onMounted(async () => {
 async function startQuiz() {
   loading.value = true;
   try {
-    await quizStore.generateQuiz(
+    const quiz = await quizStore.generateQuiz(
       form.value.subject,
       form.value.chapter || null,
       form.value.numQuestions,
       form.value.difficulty,
     );
+    if (quiz?.warning) showToast(quiz.warning, "warning");
     router.push("/quiz/play");
   } catch (e) {
     showToast(e.response?.data?.detail ?? "문제 생성 실패", "error");

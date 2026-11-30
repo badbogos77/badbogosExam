@@ -12,7 +12,7 @@ SQLAlchemy 모델(database.py)과의 차이:
   - Pydantic 스키마: HTTP 요청/응답 데이터 구조 정의 (직렬화/검증)
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Any
 from datetime import datetime
 
@@ -44,7 +44,7 @@ class QuizGenerateRequest(BaseModel):
     """
     subject: str
     chapter: Optional[str] = None
-    num_questions: int = 10
+    num_questions: int = Field(10, ge=1, le=30)   # 묶음 생성이 끝없이 반복되지 않게 화면 범위로 제한
     difficulty: str = "medium"
 
 

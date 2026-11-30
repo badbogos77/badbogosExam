@@ -5,15 +5,16 @@ SSE(Server-Sent Events) 방식으로 LLM 답변을 실시간 스트리밍합니�
 SSE는 서버 → 클라이언트 단방향 이벤트 스트림으로,
 WebSocket보다 단순하고 HTTP/1.1에서도 동작합니다.
 
-전체 처리 흐름 (5단계):
-  ① Tavily 웹 검색 (외부 API 호출)
-  ② 사전 추론 (think 단계 LLM 호출)
-  ③ 최종 답변 스트리밍 (토큰 단위)
-  ④ 평가 실행 (할루시네이션 + 관련성)
-  ⑤ 메타데이터 전송 (thinking, confidence, sources, evaluation)
+전체 처리 흐름:
+  ① Tavily 웹 검색 (키가 있을 때)
+  ② 답변 스트리밍 (토큰 단위, LLM 호출 1회)
+  ③ [DONE] 전송 → 화면은 이 시점에 답변을 확정
+  ④ 평가 실행 (CHAT_EVALUATION_ENABLED=true 일 때만)
+  ⑤ 메타데이터 전송 (confidence, sources, evaluation)
 
 SSE 메시지 형식:
   data: {"token": "안녕"}\n\n   ← 토큰 스트리밍
+  data: {"error": "..."}\n\n    ← 생성 실패 (이후 메타데이터 없음)
   data: [DONE]\n\n               ← 스트리밍 종료
   data: {"type": "metadata", ...}\n\n  ← 부가 정보
 """
@@ -23,9 +24,14 @@ from fastapi.responses import StreamingResponse
 from app.services.llm_service import LLMService
 from app.services.tavily_service import tavily
 from app.services.evaluation_service import evaluate_response
+from app.services.structured_output import describe_llm_error
 from app.models.schemas import ChatRequest
+from app.config import settings
 from langchain_core.messages import SystemMessage, HumanMessage
-import asyncio, json
+import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -51,23 +57,8 @@ async def chat_stream(req: ChatRequest):
 
     svc = LLMService()
 
-    # ② 사전 추론 (think 단계): 답변 전에 LLM으로 핵심을 먼저 정리합니다
-    # 검색 결과를 보고 핵심 개념을 정리한 후 답변에 활용합니다
-    think_llm = svc.get_llm(run_name="사전 추론", tags=["chat", "think"])
-    reasoning_prompt = (
-        f"[검색 컨텍스트]\n{search_context[:800]}\n\n"
-        f"[질문] {req.question}\n\n"
-        "위 컨텍스트를 참고하여 핵심 개념과 답변 방향을 2~3문장으로 간략히 정리하세요."
-    )
-    try:
-        thinking_response = await think_llm.ainvoke([HumanMessage(content=reasoning_prompt)])
-        thinking = thinking_response.content
-    except Exception:
-        thinking = ""   # 사전 추론 실패 시 빈 문자열로 처리 (답변은 계속 진행)
-
-    # ③ 최종 답변용 LLM 설정
+    # ② 답변용 LLM 설정
     llm = svc.get_llm(run_name="챗봇 답변", tags=["chat"])
-    eval_llm = svc.get_llm(run_name="챗봇 품질 평가", tags=["evaluate", "chat"], temperature=0)
 
     # 시스템 메시지: LLM의 역할을 정의합니다
     system_msg = (
@@ -77,14 +68,13 @@ async def chat_stream(req: ChatRequest):
     if req.subject:
         system_msg += f" 현재 과목: {req.subject}"
 
-    # [학습] 검색 결과 + 사전 추론 + 질문을 하나의 프롬프트로 구성합니다
+    # [학습] 검색 결과 + 질문을 하나의 프롬프트로 구성합니다
     user_content = req.question
     if search_context:
         user_content = (
             f"[웹 검색 참고 자료]\n{search_context[:1500]}\n\n"
-            + (f"[사전 추론]\n{thinking[:500]}\n\n" if thinking else "")
             + f"[질문]\n{req.question}\n\n"
-            "위 자료와 추론을 참고하여 답변하세요. 출처 인용 시 [출처 N] 형식을 사용하세요."
+            "위 자료를 참고하여 답변하세요. 출처 인용 시 [출처 N] 형식을 사용하세요."
         )
 
     messages = [SystemMessage(content=system_msg), HumanMessage(content=user_content)]
@@ -108,26 +98,34 @@ async def chat_stream(req: ChatRequest):
                     # 토큰 단위로 SSE 이벤트 전송
                     yield f"data: {json.dumps({'token': chunk.content}, ensure_ascii=False)}\n\n"
         except Exception as e:
-            yield f"data: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
+            logger.warning("[Chat] 답변 생성 실패: %s", type(e).__name__)
+            message = describe_llm_error(e)[1]
+            yield f"data: {json.dumps({'error': message}, ensure_ascii=False)}\n\n"
+            return
+        if not full_answer.strip():
+            yield f"data: {json.dumps({'error': 'AI가 답변을 만들지 못했습니다.'}, ensure_ascii=False)}\n\n"
+            return
 
-        # 스트리밍 완료 신호 (프론트엔드에서 [DONE]을 받으면 스트리밍 종료 처리)
+        # 스트리밍 완료 신호 (프론트엔드는 [DONE]을 받으면 답변을 화면에 확정)
         yield "data: [DONE]\n\n"
 
-        # ⑤ 품질 평가 ([DONE] 이후 실행 — 사용자는 이미 답변을 받은 상태)
-        evaluation = await evaluate_response(
-            question=req.question,
-            answer=full_answer,
-            context=search_context,
-            llm=eval_llm,
-        )
+        # ④ 품질 평가 (설정으로 켠 경우만, 사용자는 이미 답변을 받은 상태)
+        evaluation = None
+        if settings.chat_evaluation_enabled:
+            eval_llm = svc.get_llm(run_name="챗봇 품질 평가", tags=["evaluate", "chat"], temperature=0)
+            evaluation = await evaluate_response(
+                question=req.question,
+                answer=full_answer,
+                context=search_context,
+                llm=eval_llm,
+            )
 
         # 메타데이터 SSE 이벤트: type="metadata"로 토큰 이벤트와 구분
         meta = {
             "type":         "metadata",
-            "thinking":     thinking,     # 사전 추론 내용
             "confidence":   confidence,   # Tavily 검색 신뢰도
             "sources":      sources,      # 검색 출처 목록
-            "evaluation":   evaluation,   # 할루시네이션 + 관련성 평가
+            "evaluation":   evaluation,   # 평가를 끈 경우 None
             "search_query": query,
         }
         yield f"data: {json.dumps(meta, ensure_ascii=False)}\n\n"

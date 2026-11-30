@@ -100,15 +100,13 @@ def fake_llm(caller):
               "irrelevant_reason": "", "covered_aspects": [], "missing_aspects": [], "assessment": "점검"}
     evaluation = {key: metric for key in ("hallucination", "document_relevance", "answer_relevance")}
     replies = {
-        "create_question_variations": {"questions": [question] * 5},
+        "create_question_variations": {"questions": [{**question, "question": f"가짜 문제 {i}"} for i in range(5)]},
         "add_practice_examples": {"examples": [{"question": "q", "answer": "a"}] * 3},
         "extract_key_concepts": {"concepts": [f"개념 {i}" for i in range(1, 6)]},
         "identify_weak_topics": {"weak_topics": ["[db] 정규화 — 점검"]},
         "evaluate_study_content": evaluation,
     }
-    if caller == "add_detailed_explanations":
-        reply = "[]"
-    elif caller in replies:
+    if caller in replies:
         reply = json.dumps(replies[caller], ensure_ascii=False)
     else:
         reply = "- 가짜 응답 항목입니다. 충분히 긴 문장입니다."

@@ -16,6 +16,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from app.services.langgraph_service import LangGraphService
 from app.services.quiz_service import QuizService
+from app.core.langgraph.nodes.validator import minimum_required
 from app.models.schemas import QuizGenerateRequest, QuizSubmitRequest
 from app.models.database import SessionLocal, QuizSession, WrongAnswer
 
@@ -74,22 +75,28 @@ async def generate_quiz(req: QuizGenerateRequest):
       1. LangGraphService.generate_quiz() → Quiz Generator 그래프 실행
       2. _save_quiz_session() → 생성된 퀴즈를 DB에 저장
       3. 클라이언트에 quiz_id, questions, time_limit 반환
+         (요청보다 적게 만들었으면 warning 에 안내문)
 
-    time_limit = num_questions × 90초 (문제당 1분 30초)
+    요청 수의 80% 미만만 만들면 저장하지 않고 원인이 담긴 502 를 반환합니다.
+    time_limit = 생성된 문제 수 × 90초 (문제당 1분 30초)
     """
     svc = LangGraphService()
     quiz = await svc.generate_quiz(
         req.subject, req.chapter, req.num_questions, req.difficulty
     )
-    # TEMP(2단계에서 교체): 재시도 한도까지 유효한 문제가 없으면 빈 퀴즈를 저장하지 않습니다
-    if not quiz["questions"]:
-        raise HTTPException(502, "문제를 생성하지 못했습니다. 잠시 후 다시 시도해주세요.")
+    requested, created = req.num_questions, len(quiz["questions"])
+    if created < minimum_required(requested):
+        reason = quiz["failure_reason"] or "유효한 문제가 부족합니다."
+        raise HTTPException(
+            502, f"문제를 충분히 만들지 못했습니다 (요청 {requested}개, 생성 {created}개). 원인: {reason}")
     # 서버 재시작 후에도 제출 가능하도록 DB에 영속화
     _save_quiz_session(quiz, req.subject, req.chapter)
     return {
         "quiz_id": quiz["id"],
         "questions": quiz["questions"],
         "time_limit": quiz["time_limit"],
+        "warning": (f"요청한 {requested}문제 중 {created}문제만 만들었습니다."
+                    if created < requested else None),
     }
 
 
