@@ -6,9 +6,10 @@ uvicorn main:app --reload 로 실행하면 이 파일의 app 객체를 서버가
 """
 
 import asyncio
-from fastapi import FastAPI, Request
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from app.api.routes import study, chat, quiz, notes, dashboard, files
 from app.api.routes import langsmith as langsmith_router
 from app.middleware.log_sanitizer import setup_log_filter
@@ -71,15 +72,16 @@ async def security_headers(request: Request, call_next):
 
     - Content-Security-Policy (CSP):
         스크립트·스타일·연결 허용 출처를 명시적으로 제한합니다.
-        connect-src는 같은 출처만 허용합니다.
+        connect-src는 같은 출처만 허용하고, 글꼴은 Google Fonts를 허용합니다.
     """
     res = await call_next(request)
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["Content-Security-Policy"] = (
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-        "connect-src 'self'"
+        "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com"
     )
     return res
 
@@ -131,3 +133,21 @@ async def health():
         "langsmith": ls.get("enabled", False),
         "langsmith_project": ls.get("project"),
     }
+
+
+# [학습] 빌드한 화면(frontend/dist)이 STATIC_DIR 에 있으면 함께 제공합니다 (Docker 실행용).
+# 개발할 때는 이 폴더가 없고 Vite 개발 서버(5173)를 사용합니다.
+# 모든 API 라우트보다 뒤에 등록해야 합니다.
+STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).parent.parent / "static")).resolve()
+
+if (STATIC_DIR / "index.html").is_file():
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def frontend(path: str):
+        """파일이 있으면 그 파일, 없으면 index.html (Vue Router history 모드)"""
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        target = (STATIC_DIR / path).resolve()
+        if target.is_relative_to(STATIC_DIR) and target.is_file():
+            return FileResponse(target)
+        return FileResponse(STATIC_DIR / "index.html")

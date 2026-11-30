@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    image: exam-app:local
+    # 호스트 네트워크: WSL의 Ollama(127.0.0.1:11434)에 연결하고, 앱은 127.0.0.1:8000 에만 열립니다
+    network_mode: host
+    env_file: ./backend/.env          # 비밀값은 이미지에 넣지 않고 실행할 때 읽습니다
+    volumes:
+      - ./backend/data:/app/data      # DB, 저장 파일, 기출 PDF
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
