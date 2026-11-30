@@ -45,25 +45,27 @@ QUIZ_GENERATION_PROMPT = """
 - source_label에는 해당 문제의 아이디어가 어느 연도 기출에서 나왔는지 명시하세요
 - key_summary는 이 문제가 테스트하는 핵심 개념을 1~2문장으로 요약하세요
 - 보기 4개는 서로 명확하게 구분되어야 하며, 중복되거나 모호한 보기는 금지
-- 정답은 반드시 하나여야 하며, correct_answer는 options 배열의 0-based 인덱스
+- 정답은 반드시 하나여야 합니다
+- 해설(explanation)을 먼저 작성한 뒤 정답을 정하세요
+- answer_text에는 정답인 보기의 문장을 options에서 한 글자도 바꾸지 말고 그대로 복사하세요
+- correct_answer는 그 보기의 위치를 0부터 센 번호입니다 (첫 번째 보기=0, 네 번째 보기=3)
+- 해설에서는 보기를 번호가 아니라 내용으로 가리키세요
 
-각 문제는 반드시 다음 JSON 배열 형식으로만 응답하세요:
-[
-  {{
-    "id": "Q1",
-    "question": "문제 내용",
-    "options": ["보기1", "보기2", "보기3", "보기4"],
-    "correct_answer": 0,
-    "explanation": "정답 해설 (왜 이 답인지 + 각 오답 이유 포함)",
-    "difficulty": "{difficulty}",
-    "chapter": "{chapter}",
-    "tags": ["태그1"],
-    "source_label": "2024년 제25회 기출 변형",
-    "key_summary": "이 문제의 핵심: [핵심 개념 1~2문장 요약]"
-  }}
-]
+다음 JSON 객체 형식으로만 응답하세요:
+{{
+  "questions": [
+    {{
+      "question": "문제 내용",
+      "options": ["보기 내용", "보기 내용", "보기 내용", "보기 내용"],
+      "explanation": "정답 해설 (왜 이 답인지 + 각 오답 이유 포함)",
+      "answer_text": "정답 보기의 문장",
+      "correct_answer": 0,
+      "source_label": "2024년 제25회 기출 변형",
+      "key_summary": "이 문제의 핵심: [핵심 개념 1~2문장 요약]"
+    }}
+  ]
+}}
 
-correct_answer는 0부터 시작하는 인덱스입니다.
 기출 자료에서 출처를 특정하기 어려운 경우 source_label을 "기출 변형"으로 작성하세요.
 """
 

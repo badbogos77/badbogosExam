@@ -94,16 +94,25 @@ def fake_llm(caller):
     """파이프라인 점검용. 단계별로 정해진 답을 돌려준다."""
     from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-    question = {"question": "가짜 문제", "options": ["가", "나", "다", "라"], "correct_answer": 1,
-                "explanation": "가짜 해설 (2019년)", "source_label": "기출 변형", "key_summary": "요약"}
+    question = {"question": "가짜 문제", "options": ["가", "나", "다", "라"], "explanation": "가짜 해설 (2019년)",
+                "answer_text": "나", "correct_answer": 1, "source_label": "기출 변형", "key_summary": "요약"}
+    metric = {"score": 0.5, "unsupported_claims": [], "supported_evidence": [], "useful_snippets": [],
+              "irrelevant_reason": "", "covered_aspects": [], "missing_aspects": [], "assessment": "점검"}
+    evaluation = {key: metric for key in ("hallucination", "document_relevance", "answer_relevance")}
     replies = {
-        "create_question_variations": json.dumps(
-            [{**question, "id": f"Q{i}"} for i in range(1, 6)], ensure_ascii=False),
-        "add_detailed_explanations": "[{broken",
-        "add_practice_examples": '```json\n[{"question": "q", "answer": "a"}]\n```',
-        "identify_weak_topics": "1. 번호 목록 응답",
+        "create_question_variations": {"questions": [question] * 5},
+        "add_practice_examples": {"examples": [{"question": "q", "answer": "a"}] * 3},
+        "extract_key_concepts": {"concepts": [f"개념 {i}" for i in range(1, 6)]},
+        "identify_weak_topics": {"weak_topics": ["[db] 정규화 — 점검"]},
+        "evaluate_study_content": evaluation,
     }
-    return FakeListChatModel(responses=[replies.get(caller, "- 가짜 응답 항목입니다. 충분히 긴 문장입니다.")])
+    if caller == "add_detailed_explanations":
+        reply = "[]"
+    elif caller in replies:
+        reply = json.dumps(replies[caller], ensure_ascii=False)
+    else:
+        reply = "- 가짜 응답 항목입니다. 충분히 긴 문장입니다."
+    return FakeListChatModel(responses=[reply])
 
 
 _original = LLMService.get_llm

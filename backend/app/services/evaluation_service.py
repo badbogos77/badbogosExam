@@ -12,11 +12,10 @@ RAG(Retrieval-Augmented Generation) 시스템의 답변을 3가지 관점에서 
   - 실패 시 기본값(N/A)을 반환해 답변 생성이 중단되지 않도록 합니다
 """
 
-import json
 import logging
-from typing import Optional
-from langchain_core.messages import HumanMessage
 from app.core.prompts.evaluation_prompts import EVALUATION_PROMPT, NO_CONTEXT_EVALUATION_PROMPT
+from app.models.llm_schemas import AnswerOnlyEvaluation, EvaluationResult
+from app.services.structured_output import invoke_structured
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +32,9 @@ async def evaluate_response(
     context가 있으면 3가지 평가(할루시네이션 + 문서관련성 + 답변관련성)를,
     없으면 2가지(할루시네이션·문서관련성은 N/A, 답변관련성만)를 평가합니다.
 
-    JSON 파싱:
-      LLM 응답에서 중괄호 { }를 찾아 JSON만 추출합니다.
-      LLM이 ```json 코드블록으로 감싸거나 앞뒤 설명 텍스트를 추가해도 처리됩니다.
+    구조화 출력:
+      자료 유무에 따라 다른 스키마를 format 으로 지정합니다.
+      자료가 없으면 모델은 답변 관련성만 평가하고, 나머지는 서버가 N/A 로 채웁니다.
     """
     if not answer or len(answer.strip()) < 20:
         return _empty_evaluation("답변 내용 부족")
@@ -49,24 +48,19 @@ async def evaluate_response(
         answer=answer[:3000],                       # 답변 3000자 제한
     )
 
+    schema = EvaluationResult if has_context else AnswerOnlyEvaluation
     try:
-        response = await llm.ainvoke([HumanMessage(content=prompt)])
-        raw = response.content.strip()
-
-        # [학습] JSON 추출: "{ ... }" 구간만 파싱
-        start = raw.find("{")
-        end = raw.rfind("}") + 1   # rfind = 마지막 위치를 찾음, +1 = 포함
-        if start == -1 or end == 0:
-            logger.warning("[Eval] JSON 파싱 실패 — 기본값 사용")
-            return _empty_evaluation("JSON 파싱 실패")
-
-        parsed = json.loads(raw[start:end])
+        result = await invoke_structured(llm.bind(format=schema.model_json_schema()), schema, prompt)
+        parsed = result.model_dump()
+        if not has_context:
+            parsed["hallucination"] = {
+                "score": None, "unsupported_claims": [], "supported_evidence": [],
+                "assessment": "검색 자료 없음 — 할루시네이션 검사 불가"}
+            parsed["document_relevance"] = {
+                "score": None, "useful_snippets": [], "irrelevant_reason": "",
+                "assessment": "검색 자료 없음 — 문서 관련성 검사 불가"}
         return _enrich(parsed, has_context)
-
-    except json.JSONDecodeError as e:
-        logger.warning(f"[Eval] JSON decode error: {e}")
-        return _empty_evaluation("JSON 파싱 오류")
-    except Exception as e:
+    except Exception as e:  # 평가 실패가 답변 제공을 막지 않게 합니다
         logger.warning(f"[Eval] 평가 오류: {e}")
         return _empty_evaluation(str(e)[:100])
 

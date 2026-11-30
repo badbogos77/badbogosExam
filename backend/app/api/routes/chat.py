@@ -67,7 +67,7 @@ async def chat_stream(req: ChatRequest):
 
     # ③ 최종 답변용 LLM 설정
     llm = svc.get_llm(run_name="챗봇 답변", tags=["chat"])
-    eval_llm = svc.get_llm(run_name="챗봇 품질 평가", tags=["evaluate", "chat"])
+    eval_llm = svc.get_llm(run_name="챗봇 품질 평가", tags=["evaluate", "chat"], temperature=0)
 
     # 시스템 메시지: LLM의 역할을 정의합니다
     system_msg = (

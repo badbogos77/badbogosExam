@@ -14,24 +14,39 @@ LangGraph에서 조건부 엣지(conditional edge)란 다음 노드를 동적으
 MAX_QUIZ_ATTEMPTS = 3
 
 
+def _is_consistent(q: dict) -> bool:
+    """
+    보기 4개가 서로 다르고, correct_answer 가 가리키는 보기가 answer_text 와 같은지 확인합니다.
+    번호를 1부터 세는 등 정답 번호가 어긋난 문제를 걸러냅니다.
+    """
+    options = [str(o).strip() for o in q.get("options") or []]
+    answer = q.get("correct_answer")
+    return (
+        len(options) == 4
+        and len(set(options)) == 4
+        and type(answer) is int
+        and 0 <= answer <= 3
+        and options[answer] == str(q.get("answer_text", "")).strip()
+    )
+
+
 async def validate_questions(state: dict) -> dict:
     """
-    [학습] Quiz Generator 노드: 생성된 문제의 형식을 검증합니다.
+    [학습] Quiz Generator 노드: 생성된 문제의 내용을 검증합니다.
 
     유효한 문제 조건:
       1. question 필드가 존재하고 비어있지 않을 것
-      2. options 리스트가 정확히 4개일 것
-      3. correct_answer가 정수(int)일 것
+      2. 서로 다른 보기 4개
+      3. correct_answer 가 0~3 이고, 그 보기가 answer_text 와 일치
 
-    조건을 충족하지 못한 문제는 필터링합니다.
+    조건을 충족하지 못한 문제는 필터링합니다. answer_text 는 검증에만 쓰고 제거합니다.
     attempts는 생성 시도 횟수이며 이 노드를 지날 때마다 1씩 늘어납니다.
     """
     questions = state.get("generated_questions", [])
     valid = [
-        q for q in questions
-        if q.get("question")                        # 문제 내용 존재
-        and len(q.get("options", [])) == 4          # 보기 정확히 4개
-        and isinstance(q.get("correct_answer"), int) # 정답이 정수
+        {k: v for k, v in q.items() if k != "answer_text"}
+        for q in questions
+        if str(q.get("question", "")).strip() and _is_consistent(q)
     ]
     return {**state, "generated_questions": valid, "attempts": state.get("attempts", 0) + 1}
 

@@ -15,14 +15,15 @@ from app.core.langsmith_setup import is_enabled as langsmith_is_enabled
 
 
 class LLMService:
-    def get_llm(self, run_name: str = None, tags: list = None):
+    def get_llm(self, run_name: str = None, tags: list = None, temperature: float = 0.7, schema=None):
         """
         [학습] LLM 객체를 생성해 반환합니다.
 
         ChatOllama는 LangChain의 BaseChatModel을 상속하므로
         ainvoke, astream 같은 공통 인터페이스를 사용합니다.
 
-        temperature=0.7: 창의성 vs 일관성의 균형점
+        temperature: 창의성 vs 일관성 (평가·분석 0, 문제·예시 0.3, 글쓰기 0.7)
+        schema: Pydantic 모델을 주면 그 JSON 스키마 형태로만 생성합니다 (structured_output.py)
         num_ctx: 호출마다 같은 값을 보내야 모델이 다시 적재되지 않습니다
         keep_alive: 마지막 호출 후 모델을 GPU 메모리에 유지하는 시간
 
@@ -34,7 +35,8 @@ class LLMService:
             base_url=settings.ollama_base_url,
             num_ctx=settings.ollama_num_ctx,
             num_predict=settings.ollama_num_predict,
-            temperature=0.7,
+            temperature=temperature,
+            format=schema.model_json_schema() if schema else None,
             keep_alive="10m",
             client_kwargs={"timeout": settings.ollama_timeout},
         )

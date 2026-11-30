@@ -7,11 +7,13 @@ uvicorn main:app --reload 로 실행하면 이 파일의 app 객체를 서버가
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.api.routes import study, chat, quiz, notes, dashboard, files
 from app.api.routes import langsmith as langsmith_router
 from app.middleware.log_sanitizer import setup_log_filter
 from app.models.database import init_db
 from app.core.langsmith_setup import init_langsmith, set_status
+from app.services.structured_output import LLMOutputError
 from dotenv import load_dotenv
 import os
 
@@ -38,6 +40,12 @@ app.add_middleware(
     allow_methods=["*"],      # GET, POST, DELETE 등 모든 HTTP 메서드 허용
     allow_headers=["*"],      # 모든 요청 헤더 허용
 )
+
+
+@app.exception_handler(LLMOutputError)
+async def llm_output_error(request: Request, exc: LLMOutputError):
+    """AI 응답 형식 오류는 더미값 대신 원인이 담긴 502 로 알립니다."""
+    return JSONResponse(status_code=502, content={"detail": f"{exc} 다시 시도해주세요."})
 
 
 @app.middleware("http")

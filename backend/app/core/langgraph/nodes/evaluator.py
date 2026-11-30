@@ -27,6 +27,7 @@ async def evaluate_study_content(state: dict) -> dict:
     llm = _svc.get_llm(
         run_name="학습자료 품질 평가",
         tags=["evaluate", "study"],
+        temperature=0,
     )
     context_parts = state.get("raw_content", [])
     context = "\n\n".join(context_parts[:3])   # 앞 3개만 사용

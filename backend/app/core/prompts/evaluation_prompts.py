@@ -98,22 +98,9 @@ NO_CONTEXT_EVALUATION_PROMPT = """
 {answer}
 
 답변이 질문을 얼마나 충실하게 해결하는지만 평가하세요.
-(검색 자료가 없으므로 할루시네이션 및 문서 관련성은 N/A 처리)
 
 **JSON 형식으로만 응답:**
 {{
-  "hallucination": {{
-    "score": null,
-    "unsupported_claims": [],
-    "supported_evidence": [],
-    "assessment": "검색 자료 없음 — 할루시네이션 검사 불가"
-  }},
-  "document_relevance": {{
-    "score": null,
-    "useful_snippets": [],
-    "irrelevant_reason": "",
-    "assessment": "검색 자료 없음 — 문서 관련성 검사 불가"
-  }},
   "answer_relevance": {{
     "score": 0.0,
     "covered_aspects": ["답변이 잘 다룬 측면"],
@@ -121,4 +108,5 @@ NO_CONTEXT_EVALUATION_PROMPT = """
     "assessment": "한 줄 평가 요약"
   }}
 }}
+score는 0.0~1.0 사이의 소수입니다.
 """

@@ -25,6 +25,8 @@ from app.core.prompts.analysis_prompts import (
     WEAK_TOPICS_PROMPT,
     STUDY_PLAN_PROMPT,
 )
+from app.models.llm_schemas import WeakTopicList
+from app.services.structured_output import LLMOutputError, invoke_structured
 from langchain_core.messages import HumanMessage
 from collections import Counter
 
@@ -95,7 +97,7 @@ async def analyze_patterns(state: dict) -> dict:
     LLM 응답을 줄 단위로 분리해 각 줄을 패턴 항목으로 저장합니다.
     빈 줄은 필터링합니다.
     """
-    llm = _svc.get_llm()
+    llm = _svc.get_llm(temperature=0)
     wrong_answers = state["wrong_answers"]
     if not wrong_answers:
         return {**state, "patterns": ["오답 데이터가 없습니다."]}
@@ -111,20 +113,16 @@ async def identify_weak_topics(state: dict) -> dict:
     """
     [학습] 노드 2: 분석 패턴에서 취약 주제를 추출합니다.
 
-    WEAK_TOPICS_PROMPT는 "- [과목명] 주제명 — 이유" 형식으로 응답을 요청합니다.
-    응답을 줄 단위로 분리해 "- "로 시작하는 줄만 취약 주제로 추출합니다.
-    lstrip("- ").strip()으로 "- " 접두사를 제거합니다.
-
-    최소 5개, 최대 10개를 우선순위 순서로 반환합니다.
+    응답은 WeakTopicList 스키마(JSON)로 받으며, 각 항목은 "[과목명] 주제명 — 이유" 형식입니다.
+    우선순위 순서로 최대 10개이며, 하나도 얻지 못하면 오류를 냅니다.
+    (빈 목록으로 학습 계획을 만들면 오답과 무관한 내용이 생성됩니다)
     """
-    llm = _svc.get_llm()
+    llm = _svc.get_llm(temperature=0, schema=WeakTopicList)
     prompt = WEAK_TOPICS_PROMPT.format(patterns="\n".join(state["patterns"]))
-    response = await llm.ainvoke([HumanMessage(content=prompt)])
-    topics = [
-        line.strip().lstrip("- ").strip()
-        for line in response.content.split("\n")
-        if line.strip().startswith("-")
-    ]
+    result = await invoke_structured(llm, WeakTopicList, prompt)
+    topics = [t.strip() for t in result.weak_topics if t.strip()]
+    if not topics:
+        raise LLMOutputError("취약 주제를 추출하지 못했습니다.")
     return {**state, "weak_topics": topics}
 
 
@@ -140,7 +138,7 @@ async def create_study_plan(state: dict) -> dict:
 
     결과는 state["study_plan"]에 마크다운 문자열로 저장됩니다.
     """
-    llm = _svc.get_llm()
+    llm = _svc.get_llm(temperature=0)
     prompt = STUDY_PLAN_PROMPT.format(weak_topics="\n".join(state["weak_topics"]))
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     return {**state, "study_plan": response.content}

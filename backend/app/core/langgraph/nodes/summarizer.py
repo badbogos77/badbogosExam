@@ -17,6 +17,8 @@ from app.core.prompts.study_prompts import (
     SUMMARY_PROMPT,
     EXAMPLES_PROMPT,
 )
+from app.models.llm_schemas import ConceptList
+from app.services.structured_output import LLMOutputError, invoke_structured
 from langchain_core.messages import HumanMessage
 
 _svc = LLMService()
@@ -27,32 +29,26 @@ async def extract_key_concepts(state: dict) -> dict:
     [학습] 노드: 기출 PDF 텍스트에서 핵심 개념을 추출합니다.
 
     raw_content (리스트)를 "\n"으로 연결해 하나의 텍스트로 만들어 LLM에게 전달합니다.
-    LLM은 "- 개념명" 형식으로 응답합니다.
-
-    파싱 로직:
-      - 응답을 줄 단위로 분리 (split("\n"))
-      - "- "로 시작하는 줄만 선택 (startswith("-"))
-      - "- " 접두사를 제거 (lstrip("- ").strip())
-      - 하나도 추출하지 못하면 기본값 반환
+    응답은 ConceptList 스키마(JSON)로 받습니다.
+    개념을 얻지 못하면 더미값으로 진행하지 않고 오류를 냅니다.
 
     tags=["study", "extract_concepts"] → LangSmith에서 단계를 구분합니다.
     """
     llm = _svc.get_llm(
         run_name="개념 추출",
         tags=["study", "extract_concepts"],
+        temperature=0.3,
+        schema=ConceptList,
     )
     content = "\n".join(state["raw_content"])
     prompt = CONCEPT_EXTRACTION_PROMPT.format(
         subject=state["subject"], chapter=state["chapter"], content=content
     )
-    response = await llm.ainvoke([HumanMessage(content=prompt)])
-    # [학습] 응답에서 "- 개념명" 형식의 줄만 추출
-    concepts = [
-        line.strip().lstrip("- ").strip()
-        for line in response.content.split("\n")
-        if line.strip().startswith("-")
-    ]
-    return {**state, "key_concepts": concepts or ["핵심 개념 1", "핵심 개념 2"]}
+    result = await invoke_structured(llm, ConceptList, prompt)
+    concepts = [c.strip() for c in result.concepts if c.strip()]
+    if not concepts:
+        raise LLMOutputError("핵심 개념을 추출하지 못했습니다.")
+    return {**state, "key_concepts": concepts}
 
 
 async def organize_by_topic(state: dict) -> dict:
