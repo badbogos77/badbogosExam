@@ -25,7 +25,14 @@ function inlineFormat(str) {
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/_(.+?)_/g, "<em>$1</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => safeLink(text, url));
+}
+
+// AI 답변과 웹 자료에서 온 링크는 http(s) 만 허용합니다 (javascript:, data: 등은 글자만 표시)
+function safeLink(text, url) {
+  const target = url.trim();
+  if (!/^https?:\/\//i.test(target)) return text;
+  return `<a href="${target}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 }
 
 function parseMarkdown(raw) {

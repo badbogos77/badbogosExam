@@ -8,11 +8,12 @@ PDF 기출문제를 기반으로 4지선다 시험 문제를 생성하는 LangGr
                                       └─[완료 또는 기준 달성 불가]→ END
 
 핵심 설계:
-  - Tavily 웹 검색 대신 로컬 PDF를 사용 (오프라인, API 비용 절감)
+  - 로컬 PDF 검색 사용 (오프라인, 외부 전송 없음)
   - 문제를 5개 이하의 묶음으로 나눠 생성하고, 해설도 함께 만듭니다
   - 묶음마다 최대 2회까지 부족한 수만 다시 생성합니다
 """
 
+import asyncio
 from langgraph.graph import StateGraph, END
 from typing import TypedDict, List
 from app.core.langgraph.nodes.generator import create_question_variations
@@ -54,9 +55,9 @@ async def retrieve_pdf_context(state: dict) -> dict:
     search_exam_content() = pdf_service.py의 키워드 검색 함수
     subject + chapter → 키워드 추출 → PDF 청크 점수화 → 상위 청크 반환
 
-    웹 검색 대비 장점: 오프라인 가능, API 비용 없음, 실제 기출 내용 보장
+    챕터가 비어 있으면(전체 챕터) 과목의 챕터 일부를 무작위로 골라 검색합니다.
     """
-    result = search_exam_content(state["subject"], state["chapter"])
+    result = await asyncio.to_thread(search_exam_content, state["subject"], state["chapter"])
     return {
         **state,
         "pdf_context": result["context"],

@@ -25,6 +25,7 @@ from app.core.prompts.analysis_prompts import (
     WEAK_TOPICS_PROMPT,
     STUDY_PLAN_PROMPT,
 )
+from app.core.subjects import subject_name
 from app.models.llm_schemas import WeakTopicList
 from app.services.structured_output import LLMOutputError, invoke_structured
 from langchain_core.messages import HumanMessage
@@ -72,7 +73,7 @@ def _summarize_wrong_answers(wrong_answers: List[dict]) -> str:
 
     lines = []
     for subj, items in subject_groups.items():
-        lines.append(f"\n[{subj}] ({len(items)}개 오답)")
+        lines.append(f"\n[{subject_name(subj)}] ({len(items)}개 오답)")
         for w in items[:15]:   # 과목당 최대 15개
             q_text = (w.get("question") or "")[:60]   # 문제를 60자로 자름
             chapter = w.get("chapter", "")

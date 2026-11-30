@@ -7,15 +7,15 @@ PDF 기출문제에서 특정 과목·챕터의 학습자료를 체계적으로 
   pdf_retrieve → extract_concepts → organize_content → evaluate_content → generate_summary → add_examples → END
 
 PDF 기반 설계 의도:
-  Tavily 웹 검색 대신 로컬 PDF를 사용합니다.
+  로컬 PDF 검색을 사용합니다 (외부 전송 없음).
   실제 기출문제 텍스트를 컨텍스트로 제공해 LLM이 출제 경향에 맞는 내용을 생성합니다.
-  confidence를 고정값(0.92)으로 설정합니다 (PDF = 실제 기출이라 신뢰도가 높음).
+  confidence는 실제로 참고한 기출 회차 수로 계산합니다 (pdf_service.confidence_for).
 
 StudyOrganizerState 필드:
   raw_content       : PDF에서 추출된 원본 텍스트 (pdf_retrieve에서 채워짐)
   search_results    : PDF 출처 목록 (title/url 형식, API 호환성 유지)
   pdf_sources       : 상세 PDF 출처 정보 (연도, 회차, 레이블)
-  confidence        : 검색 신뢰도 (PDF 기반은 항상 0.92)
+  confidence        : 참고한 기출 회차 수 기반 표시값
   evaluation        : 할루시네이션 + 관련성 평가 결과
   organized_content : 정리된 마크다운 학습 자료 (organize_content에서 채워짐)
   key_concepts      : 핵심 개념 목록 (extract_concepts에서 채워짐)
@@ -23,6 +23,7 @@ StudyOrganizerState 필드:
   summary           : 핵심 요약 400자 이내 (generate_summary에서 채워짐)
 """
 
+import asyncio
 from langgraph.graph import StateGraph, END
 from typing import TypedDict, List, Any
 from app.core.langgraph.nodes.summarizer import (
@@ -32,7 +33,7 @@ from app.core.langgraph.nodes.summarizer import (
 )
 from app.core.langgraph.nodes.generator import add_practice_examples
 from app.core.langgraph.nodes.evaluator import evaluate_study_content
-from app.services.pdf_service import search_exam_content
+from app.services.pdf_service import confidence_for, search_exam_content
 
 
 class StudyOrganizerState(TypedDict):
@@ -59,26 +60,15 @@ async def retrieve_pdf_context(state: dict) -> dict:
       1. search_results: {"title": ..., "url": ""} 형식 (기존 API 호환)
       2. pdf_sources   : {"year": ..., "label": ...} 형식 (상세 정보)
 
-    confidence 고정 설정:
-      score=0.92 (높음) → PDF = 실제 기출문제이므로 신뢰도가 매우 높습니다.
-      label에 참조한 시험 개수를 포함해 사용자에게 정보를 제공합니다.
-
     PDF에서 추출한 컨텍스트는 기존 raw_content 리스트에 추가(append)합니다.
     LangGraphService에서 past_exams를 raw_content로 전달했을 수 있기 때문입니다.
     """
-    result = search_exam_content(state["subject"], state["chapter"])
+    result = await asyncio.to_thread(search_exam_content, state["subject"], state["chapter"])
     sources = result["sources"]
 
     # [학습] 기존 API 형식(title/url)으로 변환 (search_results 필드 호환성 유지)
     search_results = [{"title": s["title"], "url": ""} for s in sources]
-
-    # PDF 기반은 실제 기출이므로 높은 신뢰도를 고정값으로 설정
-    confidence = {
-        "score": 0.92,
-        "level": "high",
-        "label": f"🟢 기출문제 기반 ({len(sources)}개 시험 참조)",
-        "sources_count": len(sources),
-    }
+    confidence = confidence_for(len(sources))
 
     # [학습] 기존 raw_content에 PDF 컨텍스트를 추가합니다 (덮어쓰지 않음)
     extra = [result["context"]] if result["context"] else []

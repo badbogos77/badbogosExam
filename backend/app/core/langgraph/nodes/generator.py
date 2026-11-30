@@ -15,6 +15,7 @@ from app.services.llm_service import LLMService
 from app.core.prompts.study_prompts import EXAMPLES_PROMPT
 from app.core.prompts.quiz_prompts import QUIZ_GENERATION_PROMPT, SUBJECT_EXAM_STYLE
 from app.core.langgraph.nodes.validator import MAX_ATTEMPTS_PER_BATCH, filter_questions
+from app.core.subjects import subject_name
 from app.models.llm_schemas import ExampleSet, quiz_batch
 from app.services.structured_output import LLMOutputError, invoke_structured
 from langchain_core.messages import HumanMessage
@@ -35,7 +36,7 @@ async def add_practice_examples(state: dict) -> dict:
     llm = _svc.get_llm(temperature=0.3, schema=ExampleSet)
     prompt = EXAMPLES_PROMPT.format(
         concepts=", ".join(state["key_concepts"][:5]),  # 상위 5개 개념만 사용
-        subject=state["subject"],
+        subject=subject_name(state["subject"]),
     )
     try:
         result = await invoke_structured(llm, ExampleSet, prompt)
@@ -74,11 +75,11 @@ async def create_question_variations(state: dict) -> dict:
     subject_exam_style = SUBJECT_EXAM_STYLE.get(subject_key, "정보처리감리사 시험 스타일로 출제하세요.")
     chapter = state["chapter"] or "전체"
     prompt = QUIZ_GENERATION_PROMPT.format(
-        subject=state["subject"],
+        subject=subject_name(state["subject"]),
         chapter=chapter,
         difficulty=state["difficulty"],
         num_questions=need,
-        pdf_context=state.get("pdf_context", "기출 자료를 불러오지 못했습니다."),
+        pdf_context=state.get("pdf_context") or "관련 기출 자료를 찾지 못했습니다.",
         subject_exam_style=subject_exam_style,
         avoid_section=_avoid_section(accepted),
     )

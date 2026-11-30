@@ -11,6 +11,7 @@ evaluation_service.evaluate_response()를 호출해 할루시네이션과 관련
 from app.services.llm_service import LLMService
 from app.services.evaluation_service import evaluate_response
 from app.config import settings
+from app.core.subjects import subject_name
 
 _svc = LLMService()
 
@@ -38,7 +39,7 @@ async def evaluate_study_content(state: dict) -> dict:
     context = "\n\n".join(context_parts[:3])   # 앞 3개만 사용
 
     # 학습자료 정리에 대한 "가상의 질문"을 설정해 평가합니다
-    question = f"{state.get('subject', '')} - {state.get('chapter', '')} 핵심 개념 정리"
+    question = f"{subject_name(state.get('subject', ''))} - {state.get('chapter', '')} 핵심 개념 정리"
     answer = state.get("organized_content", "")
 
     evaluation = await evaluate_response(

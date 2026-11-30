@@ -5,8 +5,8 @@ export function useStreamChat() {
   const streamingText = ref("");
 
   // onDone: 답변이 끝난([DONE]) 즉시 전체 답변과 함께 호출
-  // onMetadata: 그 뒤에 도착하는 신뢰도·출처·평가
-  async function streamMessage(question, subject, sessionId, { onToken, onDone, onMetadata } = {}) {
+  // onMetadata: 그 뒤에 도착하는 답변 근거·평가
+  async function streamMessage(question, subject, sessionId, { onToken, onDone, onMetadata, webSearch = false } = {}) {
     isStreaming.value = true;
     streamingText.value = "";
     let answer = "";
@@ -18,7 +18,7 @@ export function useStreamChat() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, subject, session_id: sessionId }),
+          body: JSON.stringify({ question, subject, session_id: sessionId, web_search: webSearch }),
         },
       );
 

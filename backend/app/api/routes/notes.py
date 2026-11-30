@@ -20,6 +20,7 @@ from app.models.schemas import WrongAnswerCreate
 from app.services.langgraph_service import LangGraphService
 from app.services.llm_service import LLMService
 from app.core.prompts.study_prompts import NOTES_DETAIL_PROMPT
+from app.core.subjects import subject_name
 from langchain_core.messages import HumanMessage
 import uuid
 
@@ -127,7 +128,7 @@ async def get_note_detail(note_id: str):
     # [학습] DB 세션을 닫은 후 LLM 호출 (세션을 오래 열어두지 않음)
     svc = LLMService()
     llm = svc.get_llm()
-    prompt = NOTES_DETAIL_PROMPT.format(**note_data)   # 딕셔너리 언패킹으로 format 적용
+    prompt = NOTES_DETAIL_PROMPT.format(**{**note_data, "subject": subject_name(note_data["subject"])})
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     return {
         "note_id": note_id,

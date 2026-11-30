@@ -57,28 +57,36 @@
           <div class="bg-white rounded-2xl rounded-tl-none px-4 py-3 shadow-sm border border-gray-100 max-w-3xl flex-1">
             <MarkdownRenderer :content="msg.content" />
 
-            <!-- 신뢰도 + 출처 -->
-            <div v-if="msg.confidence || msg.sources?.length" class="mt-3 pt-3 border-t border-gray-50 space-y-2">
-              <div class="flex items-center gap-2 flex-wrap">
-                <ConfidenceBadge v-if="msg.confidence" :confidence="msg.confidence" />
-                <span class="text-xs text-gray-400">웹 검색 기반 답변</span>
-              </div>
-              <!-- 출처 목록 -->
-              <div v-if="msg.sources?.length" class="space-y-1">
-                <p class="text-xs font-semibold text-gray-400">출처</p>
-                <div v-for="(src, i) in msg.sources" :key="i" class="flex items-start gap-1.5">
-                  <span class="text-xs text-gray-300 shrink-0 mt-0.5">{{ i + 1 }}.</span>
-                  <a
-                    v-if="src.url"
-                    :href="src.url"
-                    target="_blank"
-                    rel="noopener"
-                    class="text-xs text-velog-500 hover:underline truncate leading-relaxed"
-                  >{{ src.title || src.url }}</a>
-                  <span v-else class="text-xs text-gray-400">{{ src.title }}</span>
-                  <span v-if="src.score" class="text-xs text-gray-300 shrink-0">({{ (src.score * 100).toFixed(0) }}%)</span>
-                </div>
-              </div>
+            <!-- 답변 근거 -->
+            <div v-if="msg.evidence" class="mt-3 pt-3 border-t border-gray-50 space-y-2">
+              <span
+                v-if="msg.evidence.type === 'exam'"
+                class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full border bg-velog-50 border-velog-200 text-velog-700"
+              >🟢 관련 기출 {{ msg.evidence.sources.length }}개 회차 참고</span>
+              <span
+                v-else-if="msg.evidence.type === 'web'"
+                class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full border bg-blue-50 border-blue-200 text-blue-700"
+              >🔵 웹 검색 {{ msg.evidence.sources.length }}건 참고</span>
+              <span
+                v-else
+                class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full border bg-red-50 border-red-200 text-red-600"
+              >🔴 근거 자료 없음</span>
+              <template v-if="msg.evidence.type === 'exam'">
+                <details v-for="(src, i) in msg.evidence.sources" :key="src.label">
+                  <summary class="text-xs text-gray-500 cursor-pointer hover:text-velog-500 select-none">
+                    [{{ i + 1 }}] {{ src.label }} · 일치: {{ src.keywords.join(", ") }}
+                  </summary>
+                  <div class="mt-1 p-2.5 bg-gray-50 rounded-lg text-xs text-gray-500 leading-relaxed border-l-2 border-velog-200 whitespace-pre-wrap">{{ src.excerpt }}</div>
+                </details>
+                <p class="text-xs text-gray-400">※ 발췌는 관련 문제일 뿐이며 답변의 정확성을 보증하지 않습니다.</p>
+              </template>
+              <template v-else-if="msg.evidence.type === 'web'">
+                <p v-for="(src, i) in msg.evidence.sources" :key="src.url" class="text-xs truncate">
+                  <span class="text-gray-400">[{{ i + 1 }}] </span>
+                  <a :href="src.url" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">{{ src.title || src.url }}</a>
+                </p>
+                <p class="text-xs text-gray-400">※ 웹 자료의 정확성은 확인되지 않았습니다.</p>
+              </template>
             </div>
 
             <!-- 할루시네이션·관련성 평가 -->
@@ -111,6 +119,10 @@
 
     <!-- 입력 영역 -->
     <div class="bg-white border-t border-gray-100 px-4 py-3">
+      <label class="flex items-center justify-center gap-2 text-xs text-gray-500 mb-2 cursor-pointer">
+        <input v-model="webSearch" type="checkbox" class="accent-velog-500" />
+        <span>웹 검색 허용 — 기출에서 못 찾은 시험 관련 질문이 외부 검색 서비스(Tavily)로 전송됩니다. 개인정보를 넣지 마세요.</span>
+      </label>
       <InputArea
         @send="sendMessage"
         :disabled="isStreaming || thinking"
@@ -169,7 +181,6 @@ import ThinkingIndicator from "@/components/Chat/ThinkingIndicator.vue";
 import InputArea from "@/components/Chat/InputArea.vue";
 import EmptyState from "@/components/Common/EmptyState.vue";
 import MarkdownRenderer from "@/components/Common/MarkdownRenderer.vue";
-import ConfidenceBadge from "@/components/Common/ConfidenceBadge.vue";
 import EvaluationPanel from "@/components/Common/EvaluationPanel.vue";
 
 const { isStreaming, streamingText, streamMessage } = useStreamChat();
@@ -178,6 +189,7 @@ const { showToast } = useToast();
 const messages = ref([]);
 const thinking = ref(false);
 const selectedSubject = ref("");
+const webSearch = ref(false); // 기본 꺼짐: 허용한 경우에만 외부 검색
 const scrollEl = ref(null);
 const subjects = ref([]);
 const saving = ref(false);
@@ -210,6 +222,7 @@ async function sendMessage(text) {
   let answer = null;
   try {
     await streamMessage(text, selectedSubject.value, null, {
+      webSearch: webSearch.value,
       onToken: () => scrollToBottom(),
       // 답변이 끝나면 바로 목록에 남기고 입력창을 풀어 줍니다
       onDone: (content) => {
@@ -218,8 +231,7 @@ async function sendMessage(text) {
           role: "assistant",
           content,
           timestamp: new Date(),
-          confidence: null,
-          sources: [],
+          evidence: null,
           evaluation: null,
         });
         messages.value.push(answer);
@@ -228,8 +240,7 @@ async function sendMessage(text) {
       },
       onMetadata: (meta) => {
         if (!answer) return;
-        answer.confidence = meta.confidence ?? null;
-        answer.sources = meta.sources ?? [];
+        answer.evidence = meta.evidence ?? null;
         answer.evaluation = meta.evaluation ?? null;
       },
     });

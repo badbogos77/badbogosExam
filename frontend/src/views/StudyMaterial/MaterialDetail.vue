@@ -64,25 +64,17 @@
           </div>
           <p class="text-gray-600 leading-relaxed text-sm">{{ material.content?.summary }}</p>
 
-          <!-- 신뢰도 + 출처 -->
-          <div v-if="material.content?.confidence?.score !== undefined" class="mt-4 pt-4 border-t border-gray-50">
-            <div class="flex items-center gap-3 flex-wrap mb-2">
+          <!-- 참고한 기출 -->
+          <div v-if="material.content?.confidence" class="mt-4 pt-4 border-t border-gray-50">
+            <div class="flex items-center gap-3 flex-wrap">
               <ConfidenceBadge :confidence="material.content.confidence" />
-              <span class="text-xs text-gray-400">Tavily 웹 검색 기반 AI 정리</span>
+              <span class="text-xs text-gray-400">
+                {{ material.content.pdf_sources?.length ? "기출 PDF 발췌를 참고해 AI가 정리" : "기출 자료 없이 AI가 정리" }}
+              </span>
             </div>
-            <div v-if="material.content.search_sources?.length" class="space-y-1">
-              <p class="text-xs font-semibold text-gray-400 mb-1">검색 출처</p>
-              <div v-for="(src, i) in material.content.search_sources" :key="i" class="flex items-start gap-1.5">
-                <span class="text-xs text-gray-300 shrink-0">{{ i + 1 }}.</span>
-                <a
-                  v-if="src.url"
-                  :href="src.url"
-                  target="_blank"
-                  rel="noopener"
-                  class="text-xs text-velog-500 hover:underline truncate"
-                >{{ src.title || src.url }}</a>
-              </div>
-            </div>
+            <p v-if="material.content.pdf_sources?.length" class="mt-2 text-xs text-gray-400">
+              참고: {{ material.content.pdf_sources.map((s) => s.label).join(", ") }}
+            </p>
           </div>
 
           <!-- AI 품질 평가 (할루시네이션·관련성) -->

@@ -105,6 +105,7 @@ class ChatRequest(BaseModel):
     question: str
     subject: Optional[str] = None     # 현재 공부 중인 과목 (컨텍스트용)
     session_id: Optional[str] = None  # 대화 이력 식별 (현재 미구현)
+    web_search: bool = False          # 화면에서 허용한 경우에만 외부 웹 검색
 
 
 class DashboardStats(BaseModel):

@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     # ── Tavily 웹 검색 API ────────────────────────────────────────────────
     # alias="TAVILY_API_KEY" → 환경변수 이름이 대문자여도 자동 매핑
     tavily_api_key: Optional[str] = Field(None, alias="TAVILY_API_KEY")
+    # 무료(Researcher) 플랜의 월 1,000 크레딧에서 여유를 두고 멈춥니다 (basic 검색 1회 = 1 크레딧)
+    tavily_monthly_limit: int = 950
 
     @property
     def langsmith_enabled(self) -> bool:

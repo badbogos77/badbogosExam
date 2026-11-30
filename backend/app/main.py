@@ -5,6 +5,7 @@ FastAPI 앱 생성 → 미들웨어 등록 → 라우터 등록 → 시작 이�
 uvicorn main:app --reload 로 실행하면 이 파일의 app 객체를 서버가 구동합니다.
 """
 
+import asyncio
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -13,6 +14,7 @@ from app.api.routes import langsmith as langsmith_router
 from app.middleware.log_sanitizer import setup_log_filter
 from app.models.database import init_db
 from app.core.langsmith_setup import init_langsmith, set_status
+from app.services import pdf_service
 from app.services.structured_output import LLM_ERRORS, describe_llm_error
 from dotenv import load_dotenv
 import os
@@ -106,6 +108,9 @@ async def startup():
 
     # [학습] SQLAlchemy 테이블 생성 + 스키마 마이그레이션 실행
     init_db()
+
+    # 기출 PDF를 백그라운드에서 미리 읽습니다 (서버는 바로 요청을 받습니다)
+    app.state.pdf_preload = asyncio.create_task(asyncio.to_thread(pdf_service.preload))
 
     # [학습] LangSmith 연결 초기화 — 성공/실패 결과를 전역 상태에 저장
     status = init_langsmith()

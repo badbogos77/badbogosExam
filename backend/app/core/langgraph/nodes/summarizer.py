@@ -17,6 +17,7 @@ from app.core.prompts.study_prompts import (
     SUMMARY_PROMPT,
     EXAMPLES_PROMPT,
 )
+from app.core.subjects import subject_name
 from app.models.llm_schemas import ConceptList
 from app.services.structured_output import LLMOutputError, invoke_structured
 from langchain_core.messages import HumanMessage
@@ -42,7 +43,7 @@ async def extract_key_concepts(state: dict) -> dict:
     )
     content = "\n".join(state["raw_content"])
     prompt = CONCEPT_EXTRACTION_PROMPT.format(
-        subject=state["subject"], chapter=state["chapter"], content=content
+        subject=subject_name(state["subject"]), chapter=state["chapter"], content=content
     )
     result = await invoke_structured(llm, ConceptList, prompt)
     concepts = [c.strip() for c in result.concepts if c.strip()]
@@ -72,7 +73,7 @@ async def organize_by_topic(state: dict) -> dict:
         ", ".join(s["label"] for s in pdf_sources) if pdf_sources else "기출문제"
     )
     prompt = ORGANIZE_PROMPT.format(
-        subject=state["subject"],
+        subject=subject_name(state["subject"]),
         chapter=state["chapter"],
         concepts="\n".join(state["key_concepts"]),  # 개념 목록을 줄바꿈으로 연결
         content="\n".join(state["raw_content"]),
@@ -94,7 +95,7 @@ async def create_summary(state: dict) -> dict:
         tags=["study", "summary"],
     )
     prompt = SUMMARY_PROMPT.format(
-        subject=state["subject"],
+        subject=subject_name(state["subject"]),
         chapter=state["chapter"],
         organized_content=state["organized_content"],
     )

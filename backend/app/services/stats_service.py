@@ -13,6 +13,7 @@ SQLAlchemy func 사용법:
 
 from app.models.database import SessionLocal, QuizAttempt, WrongAnswer
 from sqlalchemy import func
+from app.core.subjects import SUBJECTS
 
 
 class StatsService:
@@ -70,19 +71,10 @@ class StatsService:
         .filter(QuizAttempt.subject == s["id"]) → 특정 과목만 필터링
         응시 기록이 없으면 .scalar()가 None을 반환 → 0으로 처리합니다.
         """
-        # 6개 과목 정의 (id는 DB 저장값, name은 표시용)
-        subjects = [
-            {"id": "audit",       "name": "정보시스템 감리"},
-            {"id": "biz_plan",    "name": "사업계획"},
-            {"id": "system_arch", "name": "시스템구조"},
-            {"id": "sw_eng",      "name": "소프트웨어 공학"},
-            {"id": "security",    "name": "보안"},
-            {"id": "db",          "name": "데이터베이스"},
-        ]
         db = SessionLocal()
         try:
             result = []
-            for s in subjects:
+            for s in SUBJECTS:
                 # 과목별 평균 점수 조회
                 avg = (
                     db.query(func.avg(QuizAttempt.score))
