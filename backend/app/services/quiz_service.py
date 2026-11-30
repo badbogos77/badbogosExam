@@ -10,6 +10,8 @@ DB 세션 관리 패턴:
 """
 
 from app.models.database import SessionLocal, QuizAttempt, WrongAnswer
+from app.core.langgraph.nodes.validator import question_key
+from datetime import datetime
 from typing import List
 import uuid
 
@@ -43,7 +45,7 @@ class QuizService:
                 if a.get("selected") == q.get("correct_answer")
             )
             attempt = QuizAttempt(
-                id=quiz_id,
+                id=f"{quiz_id}#{uuid.uuid4().hex[:8]}",   # 같은 퀴즈를 다시 풀 수 있게 응시마다 새 ID
                 subject=subject,
                 difficulty=questions[0].get("difficulty", "medium") if questions else "medium",
                 total_questions=len(questions),
@@ -62,7 +64,8 @@ class QuizService:
         [학습] 오답인 문제를 WrongAnswer 테이블에 저장합니다.
 
         정답 인덱스와 선택한 답이 다른 경우만 저장합니다.
-        각 오답마다 새로운 UUID를 생성합니다.
+        같은 과목에 같은 문제의 오답이 이미 있으면 새로 만들지 않고 갱신합니다.
+        (완료 처리한 오답을 다시 틀리면 미완료로 되돌립니다. 중요 표시와 복습 횟수는 유지)
 
         source_label, key_summary = LangGraph가 생성한 문제에 포함된 메타데이터
           - source_label: "2024년 제25회 기출 변형" 등 출처 표시
@@ -70,23 +73,38 @@ class QuizService:
         """
         db = SessionLocal()
         try:
+            # 문제 키 → 기존 오답. 같은 문제가 여러 건이면 미완료이면서 최신인 것을 고릅니다
+            rows = (
+                db.query(WrongAnswer)
+                .filter(WrongAnswer.subject == subject)
+                .order_by(WrongAnswer.is_resolved, WrongAnswer.created_at.desc())
+                .all()
+            )
+            saved = {}
+            for row in rows:
+                saved.setdefault(question_key(row.question_text), row)
+
             for q, a in zip(questions, answers):
                 # 오답인 경우만 저장 (정답이면 건너뜀)
-                if a.get("selected") != q.get("correct_answer"):
-                    wa = WrongAnswer(
-                        id=str(uuid.uuid4()),
-                        question_id=q.get("id", str(uuid.uuid4())),
-                        subject=subject,
-                        chapter=q.get("chapter", ""),
-                        question_text=q.get("question", ""),
-                        options=q.get("options", []),
-                        selected_answer=a.get("selected", -1),   # -1 = 미선택
-                        correct_answer=q.get("correct_answer", 0),
-                        explanation=q.get("explanation", ""),
-                        source_label=q.get("source_label", ""),
-                        key_summary=q.get("key_summary", ""),
-                    )
+                if a.get("selected") == q.get("correct_answer"):
+                    continue
+                key = question_key(q.get("question", ""))
+                wa = saved.get(key)
+                if wa is None:
+                    wa = WrongAnswer(id=str(uuid.uuid4()), subject=subject)
                     db.add(wa)
+                    saved[key] = wa
+                wa.question_id = q.get("id", str(uuid.uuid4()))
+                wa.chapter = q.get("chapter", "")
+                wa.question_text = q.get("question", "")
+                wa.options = q.get("options", [])
+                wa.selected_answer = a.get("selected", -1)   # -1 = 미선택
+                wa.correct_answer = q.get("correct_answer", 0)
+                wa.explanation = q.get("explanation", "")
+                wa.source_label = q.get("source_label", "")
+                wa.key_summary = q.get("key_summary", "")
+                wa.is_resolved = False
+                wa.created_at = datetime.utcnow()   # 최근에 틀린 문제가 위에 오도록
             db.commit()   # 모든 오답을 한 번에 커밋 (트랜잭션 효율화)
         finally:
             db.close()

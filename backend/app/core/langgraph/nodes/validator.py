@@ -45,7 +45,7 @@ def _is_consistent(q: dict) -> bool:
     )
 
 
-def _question_key(text: str) -> str:
+def question_key(text: str) -> str:
     """공백과 기호를 무시하고 같은 문제인지 비교하기 위한 키"""
     return re.sub(r"[\W_]+", "", str(text)).lower()
 
@@ -57,10 +57,10 @@ def filter_questions(candidates: list, accepted: list):
 
     반환: (사용할 문제, 검증 실패 수, 중복 수)
     """
-    seen = {_question_key(q["question"]) for q in accepted}
+    seen = {question_key(q["question"]) for q in accepted}
     valid, invalid, duplicate = [], 0, 0
     for q in candidates:
-        key = _question_key(q.get("question", ""))
+        key = question_key(q.get("question", ""))
         if not key or not _is_consistent(q):
             invalid += 1
         elif key in seen:

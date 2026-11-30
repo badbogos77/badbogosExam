@@ -43,6 +43,15 @@
                   </p>
                   <p v-if="q.key_summary" class="text-xs text-gray-600 italic mt-1">{{ q.key_summary }}</p>
                 </div>
+                <div class="mt-2 text-right">
+                  <span v-if="q.deleted" class="text-xs text-gray-400">삭제한 문제입니다</span>
+                  <button
+                    v-else
+                    @click="removeQuestion(q)"
+                    :disabled="deleting !== null"
+                    class="text-xs text-gray-400 hover:text-red-500 transition-colors disabled:opacity-40"
+                  >{{ deleting === q ? "삭제 중..." : "이 문제 삭제" }}</button>
+                </div>
               </div>
             </div>
           </div>
@@ -65,10 +74,14 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, shallowRef } from "vue";
 import { useQuizStore } from "@/stores/quiz";
+import { useToast } from "@/composables/useToast";
+import api from "@/services/api";
 
 const quizStore = useQuizStore();
+const { showToast } = useToast();
+const deleting = shallowRef(null); // 삭제 요청 중인 문제
 const result = computed(() => quizStore.result);
 
 const scoreEmoji = computed(() => {
@@ -78,6 +91,24 @@ const scoreEmoji = computed(() => {
   if (s >= 50) return "📚";
   return "💪";
 });
+
+// 목록에서 빼지 않고 표시만 합니다 (답안 번호가 어긋나지 않게)
+async function removeQuestion(q) {
+  const title = q.question.length > 80 ? `${q.question.slice(0, 80)}…` : q.question;
+  if (!window.confirm(
+    `이 문제를 저장된 문제에서 삭제할까요?\n\n${title}\n\n다시 출제되지 않으며 되돌릴 수 없습니다.\n점수 기록과 오답노트는 남습니다.`)) return;
+  deleting.value = q;
+  try {
+    await api.quiz.deleteQuestion(q.question);
+    q.deleted = true;
+    showToast("문제를 삭제했습니다.", "info");
+  } catch (e) {
+    if (e.response?.status === 404) q.deleted = true;
+    showToast(typeof e.response?.data?.detail === "string" ? e.response.data.detail : "삭제 실패", "error");
+  } finally {
+    deleting.value = null;
+  }
+}
 
 function isCorrect(i) {
   const q = quizStore.currentQuiz?.questions?.[i];

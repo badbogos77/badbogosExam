@@ -13,6 +13,7 @@ export default {
     getMaterials:     (params)   => apiClient.get("/api/study/materials", { params }),
     getMaterialDetail:(id)       => apiClient.get(`/api/study/materials/${id}`),
     toggleBookmark:   (id)       => apiClient.post(`/api/study/bookmark/${id}`),
+    deleteMaterial:   (id)       => apiClient.delete(`/api/study/materials/${id}`),
     search:           (q, sub)   => apiClient.get("/api/study/search", { params: { q, subject: sub } }),
   },
   chat: {
@@ -23,6 +24,11 @@ export default {
     submit:     (quizId, answers)=> apiClient.post("/api/quiz/submit", { quiz_id: quizId, answers }),
     getResults: (quizId)         => apiClient.get(`/api/quiz/results/${quizId}`),
     analyze:    (subject)        => apiClient.post("/api/quiz/analyze", null, { params: subject ? { subject } : {} }),
+    countSaved:     (params)     => apiClient.get("/api/quiz/bank/count", { params }),
+    startSaved:     (data)       => apiClient.post("/api/quiz/bank", data),
+    getSessions:    (subject)    => apiClient.get("/api/quiz/sessions", { params: { subject } }),
+    getSession:     (quizId)     => apiClient.get(`/api/quiz/sessions/${encodeURIComponent(quizId)}`),
+    deleteQuestion: (question)   => apiClient.post("/api/quiz/questions/delete", { question }),
   },
   notes: {
     save:            (data) => apiClient.post("/api/notes/wrong-answers", data),

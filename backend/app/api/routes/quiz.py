@@ -3,6 +3,11 @@
 
 엔드포인트 목록:
   POST /api/quiz/generate  → LangGraph로 퀴즈 생성
+  GET  /api/quiz/bank/count → 조건에 맞는 저장 문제 수
+  POST /api/quiz/bank      → 저장 문제를 무작위로 골라 시험 만들기 (LLM 미사용)
+  GET  /api/quiz/sessions  → 이전에 만든 퀴즈 묶음 목록
+  GET  /api/quiz/sessions/{quiz_id} → 이전 퀴즈 다시 풀기
+  POST /api/quiz/questions/delete   → 저장 문제 삭제
   POST /api/quiz/submit    → 답안 제출 및 채점
   GET  /api/quiz/results/{quiz_id} → 결과 조회
   POST /api/quiz/analyze   → 오답 패턴 분석 (LangGraph Analysis Agent)
@@ -16,8 +21,11 @@
 from fastapi import APIRouter, HTTPException, Query
 from app.services.langgraph_service import LangGraphService
 from app.services.quiz_service import QuizService
+from app.services import quiz_bank
 from app.core.langgraph.nodes.validator import minimum_required
-from app.models.schemas import QuizGenerateRequest, QuizSubmitRequest
+from app.models.schemas import (
+    QuizGenerateRequest, QuizSubmitRequest, QuizBankRequest, QuestionDeleteRequest,
+)
 from app.models.database import SessionLocal, QuizSession, WrongAnswer
 
 router = APIRouter(prefix="/api/quiz", tags=["quiz"])
@@ -100,6 +108,62 @@ async def generate_quiz(req: QuizGenerateRequest):
     }
 
 
+@router.get("/bank/count")
+async def count_saved_questions(
+    subject: str = Query(...),
+    chapter: str = Query(None),
+    difficulty: str = Query(None),
+):
+    """조건에 맞는 저장 문제 수를 반환합니다 (같은 문제는 한 번만 셉니다)."""
+    return {"count": len(quiz_bank.find_questions(subject, chapter, difficulty))}
+
+
+@router.post("/bank")
+async def start_saved_quiz(req: QuizBankRequest):
+    """
+    저장된 문제에서 무작위로 골라 시험을 만듭니다. LLM 을 호출하지 않습니다.
+    요청보다 적으면 있는 만큼 출제하고 warning 에 안내합니다.
+    """
+    quiz = quiz_bank.pick_quiz(req.subject, req.chapter, req.difficulty, req.num_questions)
+    if not quiz:
+        raise HTTPException(404, "조건에 맞는 저장된 문제가 없습니다.")
+    _save_quiz_session(quiz, req.subject, req.chapter)
+    created = len(quiz["questions"])
+    return {
+        "quiz_id": quiz["id"],
+        "questions": quiz["questions"],
+        "time_limit": quiz["time_limit"],
+        "warning": (f"저장된 문제가 {created}개라 {created}문제만 출제합니다."
+                    if created < req.num_questions else None),
+    }
+
+
+@router.get("/sessions")
+async def list_saved_quizzes(subject: str = Query(...)):
+    """이전에 AI 가 만든 퀴즈 묶음 목록 (최신순)"""
+    return quiz_bank.list_quizzes(subject)
+
+
+@router.get("/sessions/{quiz_id}")
+async def get_saved_quiz(quiz_id: str):
+    """이전에 만든 퀴즈를 같은 문제 구성으로 다시 풉니다."""
+    cached = _load_quiz_session(quiz_id)
+    if not cached:
+        raise HTTPException(404, "퀴즈를 찾을 수 없습니다.")
+    quiz = cached["quiz"]
+    return {"quiz_id": quiz["id"], "questions": quiz["questions"],
+            "time_limit": quiz["time_limit"], "warning": None}
+
+
+@router.post("/questions/delete")
+async def delete_saved_question(req: QuestionDeleteRequest):
+    """저장된 문제를 삭제합니다. 되돌릴 수 없습니다. 점수 기록과 오답노트는 남습니다."""
+    removed = quiz_bank.delete_question(req.question)
+    if not removed:
+        raise HTTPException(404, "이미 삭제되었거나 저장되지 않은 문제입니다.")
+    return {"removed": removed}
+
+
 @router.post("/submit")
 async def submit_answers(req: QuizSubmitRequest):
     """
@@ -111,11 +175,13 @@ async def submit_answers(req: QuizSubmitRequest):
     """
     cached = _load_quiz_session(req.quiz_id)
     if not cached:
-        from fastapi import HTTPException
         raise HTTPException(404, "퀴즈 세션을 찾을 수 없습니다.")
     quiz = cached.get("quiz", {})
     subject = cached.get("subject", "unknown")
     questions = quiz.get("questions", [])
+    # 푸는 동안 문제가 삭제되면 번호가 어긋나므로 채점하지 않습니다
+    if len(req.answers) != len(questions):
+        raise HTTPException(409, "문제 구성이 바뀌었습니다. 퀴즈를 다시 시작해 주세요.")
 
     svc = QuizService()
     result = svc.save_attempt(req.quiz_id, subject, questions, req.answers)

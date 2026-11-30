@@ -48,6 +48,19 @@ class QuizGenerateRequest(BaseModel):
     difficulty: str = "medium"
 
 
+class QuizBankRequest(BaseModel):
+    """저장된 문제를 골라 시험을 만드는 요청 (chapter, difficulty 가 없으면 전체)"""
+    subject: str
+    chapter: Optional[str] = None
+    difficulty: Optional[str] = None
+    num_questions: int = Field(10, ge=1, le=30)
+
+
+class QuestionDeleteRequest(BaseModel):
+    """저장된 문제 삭제 요청 (문제 본문으로 같은 문제를 찾습니다)"""
+    question: str = Field(min_length=1, max_length=4000)
+
+
 class QuizSubmitRequest(BaseModel):
     """퀴즈 답안 제출 요청 (quiz_id로 퀴즈를 찾아 채점합니다)"""
     quiz_id: str

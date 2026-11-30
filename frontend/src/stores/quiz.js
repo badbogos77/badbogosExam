@@ -8,16 +8,23 @@ export const useQuizStore = defineStore("quiz", () => {
   const result = ref(null);
   const loading = ref(false);
 
+  // AI 생성. 오래 걸리므로 결과를 바로 불러오지 않고 돌려주며,
+  // 화면이 load() 할지 정합니다. loading 은 화면을 벗어나도 유지됩니다.
   async function generateQuiz(subject, chapter, numQuestions, difficulty) {
     loading.value = true;
     try {
       const res = await api.quiz.generate({ subject, chapter, num_questions: numQuestions, difficulty });
-      currentQuiz.value = res.data;
-      answers.value = new Array(res.data.questions.length).fill(undefined);
       return res.data;
     } finally {
       loading.value = false;
     }
+  }
+
+  // 풀 퀴즈를 설정하고 이전 답안과 결과를 비웁니다
+  function load(quiz) {
+    currentQuiz.value = quiz;
+    answers.value = new Array(quiz.questions.length).fill(undefined);
+    result.value = null;
   }
 
   async function submitQuiz() {
@@ -38,5 +45,5 @@ export const useQuizStore = defineStore("quiz", () => {
     result.value = null;
   }
 
-  return { currentQuiz, answers, result, loading, generateQuiz, submitQuiz, setAnswer, reset };
+  return { currentQuiz, answers, result, loading, generateQuiz, load, submitQuiz, setAnswer, reset };
 });

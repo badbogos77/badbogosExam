@@ -9,6 +9,7 @@
   POST /api/study/organize                    → LangGraph로 학습자료 생성
   GET  /api/study/materials                   → 생성된 학습자료 목록
   GET  /api/study/materials/{id}              → 학습자료 상세 조회
+  DELETE /api/study/materials/{id}            → 학습자료 삭제
   POST /api/study/bookmark/{id}              → 북마크 토글
   GET  /api/study/search                      → 학습자료 전문 검색
 
@@ -156,6 +157,25 @@ async def get_material_detail(material_id: str):
             "bookmarked": m.bookmarked,
             "created_at": m.created_at.isoformat(),
         }
+    finally:
+        db.close()
+
+
+@router.delete("/materials/{material_id}")
+async def delete_material(material_id: str):
+    """
+    저장된 학습자료를 삭제합니다. 되돌릴 수 없습니다.
+    (이 자료를 'MD 저장'으로 내보낸 저장파일은 남습니다)
+    """
+    db = SessionLocal()
+    try:
+        m = db.query(StudyMaterial).filter(StudyMaterial.id == material_id).first()
+        if not m:
+            from fastapi import HTTPException
+            raise HTTPException(404, "학습자료를 찾을 수 없습니다.")
+        db.delete(m)
+        db.commit()
+        return {"message": "삭제됨", "id": material_id}
     finally:
         db.close()
 

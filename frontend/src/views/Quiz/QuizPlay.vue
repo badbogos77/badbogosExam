@@ -89,7 +89,7 @@ async function submit() {
     await quizStore.submitQuiz();
     router.push("/quiz/results");
   } catch (e) {
-    showToast("제출 실패", "error");
+    showToast(e.response?.data?.detail ?? "제출 실패", "error");
   }
 }
 </script>
